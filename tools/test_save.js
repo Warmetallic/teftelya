@@ -6,7 +6,8 @@ const ctx = new Proxy({}, { get: (t, k) => /Gradient$/.test(k) ? () => ({ addCol
   const g = require('./_env')(ctx); const d = g.dbg();
   const up0 = { meat: 0, crust: 0, appetite: 0, spice: 0, nerve: 0, grit: 0, repel: 0, charge: 0, fury: 0 };
   // мусор и старые версии
-  assert.deepStrictEqual(d.migrate(null), { v: 6, worldSeed: null, legacyThrough: 0, oldBiomesThrough: 0, earned: 0, spent: 0, up: up0, skins: [], skin: 'none', tower: 1, log: {}, cp: 0 });
+  assert.deepStrictEqual(d.migrate(null), { v: 6, worldSeed: null, legacyThrough: 0, oldBiomesThrough: 0, earned: 0, spent: 0, spiceUnits: 0, up: up0, skins: [], skin: 'none', tower: 1, log: {}, cp: 0 });
+  assert.equal(d.mergeSaves(d.migrate({v:6,spiceUnits:22}),d.migrate({v:6,spiceUnits:19})).spiceUnits,22);
   assert.deepStrictEqual(d.migrate({ v: 1, best: 300, coins: 77 }).earned, 77);
   const m3 = d.migrate({ v: 3, best: 5, earned: 500, spent: 360, up: { jumps: 2, magnet: 1 }, floor: 4, startFloor: 5, skin: 'crown' });
   assert.strictEqual(m3.earned, 500); assert.strictEqual(m3.spent, 0, 'потраченное на старые апгрейды возвращается'); assert.deepStrictEqual(m3.up, up0);

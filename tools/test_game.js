@@ -56,7 +56,23 @@ const ctx = new Proxy({}, { get: (t, k) => /Gradient$/.test(k) ? () => ({ addCol
   d.startTower(1); d.state = 'play'; const it = d.items[0]; ball.mass = 2; it.x = ball.x; it.y = ball.y; d.update(0.016);
   assert.ok(it.dead); assert.strictEqual(ball.mass, 2, 'еда не лечит'); assert.strictEqual(d.run.foodEaten, 1); assert.strictEqual(d.run.runCoins, d.coinsFor(it.kind)); assert.strictEqual(d.power.v, 1);
   ball.onPlatform = null; ball.vy = 0; const it3 = d.items[1]; it3.x = ball.x; it3.y = ball.y; d.update(0.016); assert.ok(it3.dead); assert.strictEqual(d.power.v, 3, 'еда в полёте — +2');
-  d.save.up.spice = 4; assert.strictEqual(d.coinsFor('meat'), Math.round(3 * 1.2)); d.save.up.spice = 0;
+  d.save.up.spice = 1;
+  function collectKetchup(count) {
+    for (let i=0; i<count; i++) {
+      const food = d.items.find(item => !item.dead);
+      Object.assign(food, {kind:'ketchup', x:ball.x, y:ball.y});
+      d.update(.001);
+    }
+  }
+  d.startTower(1); collectKetchup(19);
+  assert.equal(d.run.runCoins,19);
+  d.die('fall');
+  const savedSpice = JSON.parse(g.store.get('teft_save'));
+  assert.equal(savedSpice.spiceUnits,19);
+  Object.assign(d.save,d.migrate(savedSpice));
+  d.restartTower(); collectKetchup(1);
+  assert.equal(d.run.runCoins,2,'после нового забега двадцатая монета еды даёт бонус');
+  d.save.up.spice = 0;
   // шкала впервые за сессию полна — над Тефой подсказка «Жми на молнию!» (кнопка берсерка); в следующий раз её нет (спека v2.1.1 §4.1)
   const hints = () => d.texts.filter(t => t.str === 'Жми на молнию!').length;
   for (const [k, want, msg] of [[2, 1, 'подсказка при первой полной шкале'], [3, 0, 'за сессию подсказка одна']]) {

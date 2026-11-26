@@ -187,12 +187,22 @@ function finishScreen(active) {
   let y = tp.exam ? ticketY+(rt.letter==='S'?108:132) : (isExamTower(N+1) ? ticketY+108 : unlocked ? 557 : 525);
   if (!run.usedDouble && run.runCoins >= DOUBLE_MIN_COINS) { button('double', W / 2, y, 300, 53, T('doubleAd'), T('forAd'), true); y+=61; }
   button('next', W/2,y,300,52,T('next'),'',false);
-  button('home',W/2,y+55,190,40,T('home'),'',false,'dim');
+  const canUpgrade = firstAffordableUpgrade();
+  if (canUpgrade) button('shop',143,y+59,182,46,T('shop'),'',false,'neutral',20);
+  button('home',canUpgrade?337:W/2,y+59,182,46,T('home'),'',false,'dim',20);
 }
 function pausedScreen(tapToContinue) {
   dim(0.6); ctx.textAlign = 'center'; ctx.fillStyle = '#fff';
   ctx.font = '900 48px system-ui, sans-serif'; ctx.fillText(T('paused'), W / 2, H * 0.45);
   if (tapToContinue) { ctx.font = '800 24px system-ui, sans-serif'; ctx.fillStyle = '#ffe08a'; ctx.fillText(T('tapToContinue'), W / 2, H * 0.53); }
+  if (tapToContinue && state === 'play' && tower.tp.exam) {
+    const n = tower.tp.N;
+    ctx.save();
+    ctx.fillStyle = '#30271f'; rrect(49,570,382,107,12); ctx.fill();
+    examTicket(n,518,T('exam.title',n),T('exam.prize',skinName(examSkin(n))));
+    drawRankProgress(71,608,338);
+    ctx.restore();
+  }
 }
 function adStubScreen() {
   if (!YG.adStub) return;

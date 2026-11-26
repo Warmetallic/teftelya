@@ -14,12 +14,13 @@ const _int = v => Math.max(0, Math.floor(+v || 0));
 const _rank = r => Math.max(0, RANK.indexOf(r));
 // Миграция остаётся чистой: зерно выбирается после чтения обеих копий сохранения.
 function migrate(obj) {
-  const o = { v: SAVE_VERSION, worldSeed: null, legacyThrough: 0, oldBiomesThrough: 0, earned: 0, spent: 0, up: _emptyUp(), skins: [], skin: 'none', tower: 1, log: {}, cp: 0 };
+  const o = { v: SAVE_VERSION, worldSeed: null, legacyThrough: 0, oldBiomesThrough: 0, earned: 0, spent: 0, spiceUnits: 0, up: _emptyUp(), skins: [], skin: 'none', tower: 1, log: {}, cp: 0 };
   if (!obj || typeof obj !== 'object') return o;
   o.earned = obj.earned !== undefined || obj.spent !== undefined ? _int(obj.earned) : _int(obj.coins);
   o.skin = SKIN_ORDER.includes(obj.skin) ? obj.skin : 'none';
   if (_int(obj.v) < 4) return o;
   o.spent = Math.min(o.earned, _int(obj.spent));
+  if (Number.isSafeInteger(obj.spiceUnits)) o.spiceUnits = Math.max(0, obj.spiceUnits);
   const up = obj.up && typeof obj.up === 'object' ? obj.up : {};
   for (const k of Object.keys(UP_MAX)) o.up[k] = UP_MAX[k] === null ? _int(up[k]) : Math.min(UP_MAX[k], _int(up[k]));
   o.skins = Array.isArray(obj.skins) ? obj.skins.filter(s => SKIN_ORDER.includes(s) && s !== 'none') : [];
@@ -47,6 +48,7 @@ function mergeSaves(a, b) {
   const o = migrate(null);
   o.earned = Math.max(a.earned || 0, b.earned || 0);
   o.spent = Math.max(a.spent || 0, b.spent || 0);
+  o.spiceUnits = Math.max(a.spiceUnits || 0, b.spiceUnits || 0);
   for (const k of Object.keys(UP_MAX)) o.up[k] = Math.max((a.up && a.up[k]) || 0, (b.up && b.up[k]) || 0);
   o.skins = [...new Set([...(a.skins || []), ...(b.skins || [])])];
   o.skin = SKIN_ORDER[Math.max(Math.max(0, SKIN_ORDER.indexOf(a.skin)), Math.max(0, SKIN_ORDER.indexOf(b.skin)))];

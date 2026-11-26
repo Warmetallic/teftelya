@@ -30,17 +30,24 @@ function buyOffer(key) {
   save.spent+=price;
   if (Object.hasOwn(SHOP_BASE,key)) {
     save.up[key]++;
-    // The title already has a fresh tower loaded before the player enters the shop.
-    if(key==='meat') {
+    if(key==='meat' && !run.finished) {
       const feet=ball.y+ball.r;
       ball.mass=massMax();ball.r=radiusFor(ball.mass);ball.y=feet-ball.r;
     }
-    if(key==='charge') ball.charges=chargesMax();
+    if(key==='charge' && !run.finished) ball.charges=chargesMax();
   } else save.skins.push(key);
   persist();sfx.buy();return true;
 }
+function firstAffordableUpgrade() {
+  return Object.keys(SHOP_BASE).find(key => {
+    const offer = offerFor(key);
+    return !offer.full && !offer.locked && offer.price <= coins();
+  });
+}
 function openShop(tab='upgrades') {
-  shopTab=tab;shopSelected=tab==='upgrades'?'meat':'bow';state='shop';
+  shopTab=tab;
+  shopSelected=tab==='upgrades' ? (firstAffordableUpgrade() || 'meat') : 'bow';
+  state='shop';
 }
 function shopScreen() {
   clearButtons();dim(.89);
@@ -74,7 +81,7 @@ function shopScreen() {
     const label=offer.full ? (upgrades?T('maxLevel'):T('equipped')) : offer.locked ? T('afterTower',offer.locked) : T('shortCoins',offer.price-coins());
     ctx.fillText(label,W/2,651,W-40);
   }
-  button('backTitle',W/2,754,200,48,T('back'),'',false,'neutral');
+  button(run.finished?'backFinish':'backTitle',W/2,754,200,48,T('back'),'',false,'neutral');
 }
 
 expose({ tefaStrength, suggestedStrength });

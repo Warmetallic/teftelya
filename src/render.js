@@ -382,15 +382,18 @@ function drawDesktopNotes() {
   const rx=right-width/2+20;
   ctx.fillStyle='#f2cf96';ctx.font='600 17px system-ui';
   ctx.fillText(tp.exam?T('exam.title',tp.N):T('rating')+' S',rx,top+47,inner);
-  const rows=[[T('chk.time'),fmtTime(run.time)+' / '+fmtTime(tp.par)],
+  drawRankProgress(rx,top+77,inner);
+  ctx.restore();
+}
+function drawRankProgress(x, firstY, width) {
+  const rows=[[T('chk.time'),fmtTime(run.time)+' / '+fmtTime(tower.tp.par)],
     [T('chk.food'),run.foodEaten+' / '+Math.ceil(run.foodTotal*FOOD_SHARE)],
     [T('chk.noDeath'),run.deaths===0?'✓':'×']];
   for (let i=0;i<rows.length;i++) {
-    const y=top+77+26*i;
-    ctx.textAlign='left';ctx.fillStyle='#e1d6c4';ctx.font='16px system-ui';ctx.fillText(rows[i][0],rx,y,inner*.49);
-    ctx.textAlign='right';ctx.fillStyle='#fff0d6';ctx.font='bold 19px system-ui';ctx.fillText(rows[i][1],rx+inner,y,inner*.49);
+    const y=firstY+26*i;
+    ctx.textAlign='left';ctx.fillStyle='#e1d6c4';ctx.font='16px system-ui';ctx.fillText(rows[i][0],x,y,width*.49);
+    ctx.textAlign='right';ctx.fillStyle='#fff0d6';ctx.font='bold 19px system-ui';ctx.fillText(rows[i][1],x+width,y,width*.49);
   }
-  ctx.restore();
 }
 function drawHUD() { // жизни показывает сама Тефа; здесь шкала силы, кнопка берсерка, монеты, номер башни и прогресс
   drawDesktopNotes(); drawPowerMeter(); drawPickupStatus(); drawPauseControl(); if (powerReady()) drawBzBtn();

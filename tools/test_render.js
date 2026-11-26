@@ -106,11 +106,20 @@ const ctx = new Proxy({}, { get: (t, k) => k === 'fillText' ? s => texts.push(St
   d.continueRun(); d.die('fall'); d.deadScreen(true); assert.deepStrictEqual(d.buttons.map(b => b.id), ['cp', 'restart'], 'продолжить один раз');
   const b = d.buttons[0]; assert.strictEqual(d.hitButton(b.x, b.y).id, 'cp'); assert.strictEqual(d.hitButton(b.x + b.w, b.y), null);
   // финиш: буква, галочки, награда, кнопки; после удвоения кнопки ×2 нет
+  d.save.earned = d.save.spent;
   d.startTower(1); d.state = 'play'; d.run.foodEaten = d.run.foodTotal; d.setRunCoins(3); d.finishTower(); texts.length = 0; d.finishScreen(true);
   assert.ok(texts.includes('Башня 1 пройдена!') && texts.includes('S') && texts.some(t => t.startsWith('✓ Без смертей')) && texts.some(t => t.includes('Награда +40')));
   assert.deepStrictEqual(d.buttons.map(b => b.id), ['double', 'next','home']);
-  d.doubleCoins(); texts.length = 0; d.finishScreen(true); assert.deepStrictEqual(d.buttons.map(b => b.id), ['next','home']); assert.ok(texts.some(t => t.includes('×2')));
+  d.doubleCoins(); texts.length = 0; d.finishScreen(true); assert.deepStrictEqual(d.buttons.map(b => b.id), ['next','shop','home']); assert.ok(texts.some(t => t.includes('×2')));
   d.startTower(1); d.state = 'play'; d.run.deaths = 1; d.run.foodEaten = d.run.foodTotal; d.finishTower(); texts.length = 0; d.finishScreen(true); assert.ok(texts.includes('A') && texts.some(t => t.startsWith('✗ Без смертей')));
+  d.startTower(5); d.state='play'; d.run.time=64; d.run.foodEaten=2; d.run.deaths=1;
+  for(const lang of ['ru','en','tr']) {
+    d.setLang(lang); texts.length=0; d.pausedScreen(true);
+    assert.ok(texts.includes(d.T('exam.prize',d.T('skin.chef'))));
+    assert.ok(texts.includes('×') && texts.includes('1:04 / '+d.fmtTime(d.tower.tp.par)));
+    assert.ok(texts.includes('2 / '+Math.ceil(d.run.foodTotal*.8)));
+  }
+  d.setLang('ru'); d.startTower(1); d.state='play'; d.finishTower();
   // названия тем на трёх языках
   for (const lang of ['ru', 'en', 'tr']) { d.setLang(lang); for (const id of ['kitchen', 'fridge', 'oven', 'cellar', 'feast']) assert.ok(d.T('theme.' + id) && d.T('theme.' + id) !== 'theme.' + id, lang + ': название темы ' + id); }
   d.setLang('ru');

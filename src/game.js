@@ -39,7 +39,7 @@ function heal(n) {
   return ball.mass - m0;
 }
 // visited — id платформ, на которые Тефа уже садилась в этом забеге: шкала растёт только за первую посадку (спека v2.1.1 §4.1)
-function newRun() { return { shield: false, parsleyTime: 0, time: 0, runCoins: 0, bankedCoins: 0, deaths: 0, usedContinue: 0, usedDouble: false, foodEaten: 0, foodTotal: 0, cp: 0, lastLandId: 0, visited: new Set(), campT: 0, flyCd: 0, lastFlyMeal: 0, invuln: 0, reason: '', rating: null, bonus: 0, progress: 0, finished: false, bannerT: 0 }; }
+function newRun() { return { shield: false, parsleyTime: 0, time: 0, runCoins: 0, bankedCoins: 0, spiceUnits: save.spiceUnits, deaths: 0, usedContinue: 0, usedDouble: false, foodEaten: 0, foodTotal: 0, cp: 0, lastLandId: 0, visited: new Set(), campT: 0, flyCd: 0, lastFlyMeal: 0, invuln: 0, reason: '', rating: null, bonus: 0, progress: 0, finished: false, bannerT: 0 }; }
 function cpPlatform(k) { return tower.platforms.find(p => k ? p.cp === k : p.start) || tower.platforms[0]; }
 function placeAt(p) { // появление — не посадка: миска не липнет, полка не тащит (спека v2.2a §6.1, §6.3)
   ball.tape = null;
@@ -82,7 +82,16 @@ function launchUp() {
   ball.onPlatform = null; ball.vy = -Math.sqrt(2 * GRAV * LAUNCH_H); ball.vx = 0; ball.slide = 0; ball.charges = chargesMax();
   squash(-260); sfx.jump(ball.mass); run.campT = 0;
 }
-function coinsFor(kind) { return Math.round(FOOD_KINDS[kind].coins * tower.tp.coinMul * (1 + 0.05 * ((save.up && save.up.spice) || 0)) * (isBerserk() ? 2 : 1)); }
+function awardFoodCoins(kind) {
+  const base = coinsFor(kind);
+  // Один уровень специй даёт одну двадцатую монеты за каждую базовую монету еды.
+  const units = base * save.up.spice;
+  const bonus = Math.floor((run.spiceUnits % 20 + units) / 20);
+  run.spiceUnits += units;
+  run.runCoins += base + bonus;
+  return base + bonus;
+}
+function coinsFor(kind) { return Math.round(FOOD_KINDS[kind].coins * tower.tp.coinMul * (isBerserk() ? 2 : 1)); }
 let tapHintShown = false; // подсказка «Жми на молнию!» (кнопка берсерка) — один раз за сессию
 function onPower(ev) { // события суперсилы: шкала полна, берсерк кончился
   if (ev === 'ready') { tone(520, 880, 0.18, 'triangle', 0.16); if (!tapHintShown) { tapHintShown = true; popText(ball.x, ball.y - ball.r - 50, T('tapBolt'), '#ffe08a', true); } }
@@ -96,7 +105,7 @@ function tryActivatePower() {
 }
 function eat(it) {
   it.dead = true; run.foodEaten++;
-  const gain = coinsFor(it.kind); run.runCoins += gain;
+  const gain = awardFoodCoins(it.kind);
   ball.mouth = 1; pulse(140);
   burst(it.x, it.y, FOOD_COLOR[it.kind], 12, 260, 0.5, 5); popText(it.x, it.y - 20, '+' + gain, '#ffe08a', isBerserk());
   sfx.eat(); onPower(powerAdd(ball.onPlatform === null ? 2 : 1)); flyStreakAdd(1); // еда, пойманная в полёте, заряжает вдвое
@@ -118,7 +127,11 @@ function damage(n, reason, fx, fy) {
   if (ball.mass <= 0) { ball.mass = 0; die(reason); } else popText(ball.x, ball.y - ball.r - 10, T('die.' + reason), '#ff7a6b', true);
   return true;
 }
-function bank() { save.earned += run.runCoins - run.bankedCoins; run.bankedCoins = run.runCoins; }
+function bank() {
+  save.earned += run.runCoins - run.bankedCoins;
+  run.bankedCoins = run.runCoins;
+  save.spiceUnits = run.spiceUnits;
+}
 function die(reason) {
   if (!ball.alive || god) return;
   ball.alive = false; state = 'dead'; run.reason = reason; run.deaths++; tGame = 0; endBerserk();
@@ -219,7 +232,7 @@ function updateRun(dt) {
       if (tookDamage && e.reason === 'rat') fleeAfterBite(e.h);
     }
     else if (e.type === 'flyGaveUp') { onPower(powerAdd(3)); flyStreakAdd(3); popText(e.h.x, e.h.y, T('flyGone'), 'rgba(255,255,255,0.7)'); }
-    else if (e.type === 'eaten') { const gain = coinsFor('meat'); run.runCoins += gain; heal(1); burst(e.x, e.y, e.what === 'fly' ? '#2b2b2b' : '#ff9a2a', 10, 200, 0.4, 3); popText(e.x, e.y, '+' + gain, '#ffe08a', true); sfx.eat(); }
+    else if (e.type === 'eaten') { const gain = awardFoodCoins('meat'); heal(1); burst(e.x, e.y, e.what === 'fly' ? '#2b2b2b' : '#ff9a2a', 10, 200, 0.4, 3); popText(e.x, e.y, '+' + gain, '#ffe08a', true); sfx.eat(); }
     else if (e.type === 'smash') { if (ball.tape === e.h) ball.tape = null; run.runCoins += 2; burst(e.x, e.y, '#ddd', 14, 300, 0.5, 4); sfx.hit(); }
     if (!ball.alive) return;
   }

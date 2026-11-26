@@ -136,6 +136,10 @@ const finish = async (g, d) => { d.state = 'play'; d.run.foodEaten = Math.round(
   }
   await shoot('exam_prize_tag',480,854,(g,d)=>{d.state='play';d.run.bannerT=0;g.step();},towerN(5));
   await shoot('exam_invitation',480,854,(g)=>g.step(),towerN(5));
+  await shoot('exam_pause_phone',390,844,(g,d)=>{
+    d.state='play'; d.run.time=34; d.run.foodEaten=6; d.run.bannerT=0;
+    g.key('Escape');g.step();
+  },towerN(5));
   await shoot('exam_skin_reward',480,854,finish,towerN(5));
   const journalStore={store:{teft_save:JSON.stringify({v:5,tower:11,worldSeed:42,
     log:{1:{r:'B',t:86},4:{r:'A',t:97},5:{r:'S',t:111},9:{r:'B',t:127},10:{r:'S',t:138}}})}};

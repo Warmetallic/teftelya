@@ -135,6 +135,7 @@ function onTap(x, y) {
   else if (b.id === 'buy') buyOffer(shopSelected);
   else if (b.id === 'equipShop') equipSkin(shopSelected);
   else if (b.id === 'backTitle') state='title';
+  else if (b.id === 'backFinish') state='finish';
   else if (b.id === 'journalUp' || b.id === 'journalDown') scrollJournal(b.id==='journalUp'?-1:1);
   clearButtons();
 }

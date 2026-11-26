@@ -5,6 +5,44 @@ const ctx=new Proxy({},{get:(_,key)=>/Gradient$/.test(key)?()=>({addColorStop:no
 const makeEnv=require('./_env');
 const bot=require('./bot');
 
+async function finishShopAndReward() {
+  let cloud={}, grantReward=false, requests=0;
+  const sdk={init:async()=>({
+    getStorage:async()=>global.localStorage,
+    getPlayer:async()=>({getData:async()=>structuredClone(cloud),setData:async record=>{cloud=structuredClone(record);}}),
+    adv:{showRewardedVideo:({callbacks})=>{
+      requests++;
+      if(grantReward) callbacks.onRewarded();
+      callbacks.onClose();
+    }},
+  })};
+  const g=makeEnv(ctx,{width:390,height:844,YaGames:sdk}),d=g.dbg();
+  await g.boot();g.step();
+  function tap(id) {
+    const b=d.buttons.find(button=>button.id===id);assert.ok(b,id);
+    g.tap(d.view.offX+b.x*d.view.scale,d.view.offY+b.y*d.view.scale);
+    g.step();
+  }
+  tap('play');d.setRunCoins(23);d.finishTower();
+  for(let i=0;i<40;i++)g.step();
+  const original=d.run.runCoins;
+  assert.equal(original,53);
+  tap('shop');tap('buy');assert.equal(d.save.up.crust,1);assert.equal(d.coins(),8);
+  tap('shopLooks');tap('backFinish');
+  assert.equal(d.state,'finish');assert.equal(d.tower.tp.N,1);
+  tap('double');await g.flush();g.step();
+  assert.equal(d.coins(),8);assert.ok(d.buttons.some(b=>b.id==='double'));
+  grantReward=true;
+  tap('double');await g.flush();g.step();
+  assert.equal(requests,2);assert.equal(d.coins(),8+original);
+  assert.ok(!d.buttons.some(b=>b.id==='double'));
+  tap('next');assert.equal(d.tower.tp.N,2);assert.equal(d.state,'play');
+  const reloaded=makeEnv(ctx,{YaGames:sdk});
+  await reloaded.boot();
+  assert.equal(reloaded.dbg().coins(),61);assert.equal(reloaded.dbg().save.up.crust,1);
+  assert.equal(reloaded.dbg().tower.tp.N,2);
+}
+
 (async()=>{
   const g=makeEnv(ctx),d=g.dbg();
   await g.boot();g.step();
@@ -70,5 +108,6 @@ const bot=require('./bot');
     d.setLang(lang);for(const k of ['exam.goal','exam.rule','exam.won','exam.missed','skin.chef','credited','pickup.sauce','pickup.parsley','up.meat'])
       assert.notEqual(d.T(k),k);
   }
+  await finishShopAndReward();
   console.log('test_rewards ok');
 })().catch(e=>{console.error(e);process.exitCode=1;});
