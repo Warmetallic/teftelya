@@ -6,10 +6,16 @@
   "scripts": {
     "test": "node tools/test_core.js && node tools/test_sdk.js && node tools/test_save.js && node tools/test_jump.js && node tools/test_tower.js && node tools/test_platforms.js && node tools/test_hazards.js && node tools/test_biomes.js && node tools/test_power.js && node tools/test_game.js && node tools/test_rewards.js && node tools/test_render.js && node tools/smoke.js",
     "shot": "node tools/shot.js",
-    "build": "node tools/build.js"
+    "build": "node tools/build.js",
+    "mobile": "node tools/mobile.js",
+    "mobile:install": "bash tools/install_mobile.sh",
+    "mobile:test": "node tools/test_mobile.js",
+    "android": "node tools/mobile.js android",
+    "android:avd": "bash tools/android_avd.sh"
   },
   "devDependencies": {
     "canvas": "^3.2.3",
+    "playwright": "1.57.0",
     "sharp": "^0.35.5"
   }
 }

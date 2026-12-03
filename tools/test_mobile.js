@@ -1,0 +1,140 @@
+// Изолированный тест собранной игры: общий тестовый игрок, разный localStorage и движок на каждом шаге.
+const assert = require('node:assert/strict');
+const fs = require('node:fs/promises');
+const path = require('node:path');
+const http = require('node:http');
+const {profiles,root} = require('./mobile');
+
+async function serveBuild() {
+  const dist = path.join(root,'dist');
+  await fs.access(path.join(dist,'index.html'));
+  const server = http.createServer(async (req,res)=>{
+    const file = new URL(req.url,'http://localhost').pathname;
+    if (file==='/sdk.js') { res.writeHead(200,{'Content-Type':'text/javascript'});res.end();return; }
+    if (file!=='/' && !/^\/assets\/[\w./-]+$/.test(file)) {res.writeHead(404).end();return;}
+    const target = path.resolve(dist,'.'+(file==='/'?'/index.html':file));
+    if (!target.startsWith(dist+path.sep)) {res.writeHead(404).end();return;}
+    try {
+      const data=await fs.readFile(target);
+      const mime={'.html':'text/html; charset=utf-8','.png':'image/png','.webp':'image/webp','.jpg':'image/jpeg'};
+      res.writeHead(200,{'Content-Type':mime[path.extname(target)]||'application/octet-stream'});
+      res.end(data);
+    } catch {res.writeHead(404).end();}
+  });
+  await new Promise((resolve,reject)=>server.once('error',reject).listen(0,'127.0.0.1',resolve));
+  return server;
+}
+
+let cloud = {v:6, tower:1, worldSeed:42};
+async function testPhone(name,url,bot) {
+  const {engine,device}=profiles[name], browser=await engine.launch();
+  try {
+    const context=await browser.newContext({...device,locale:'ru-RU'});
+    await context.exposeFunction('readTestProfile',()=>structuredClone(cloud));
+    await context.exposeFunction('writeTestProfile',data=>{ cloud=data; });
+    await context.addInitScript(()=>{
+      window.YaGames={init:async()=>({
+        getStorage:async()=>localStorage,
+        getPlayer:async()=>({getData:readTestProfile,setData:writeTestProfile}),
+        features:{LoadingAPI:{ready:()=>{window.readyMs=Math.round(performance.now());}}},
+        adv:{showRewardedVideo:({callbacks})=>{
+          if(window.testRewardEnabled) callbacks.onRewarded();
+          callbacks.onClose();
+        }},
+      })};
+      addEventListener('pointerdown',e=>{window.touchVerified=e.isTrusted && e.pointerType==='touch';},true);
+    });
+    const page=await context.newPage();
+    const errors=[];
+    page.on('pageerror',err=>errors.push(err.message));
+    async function ready() {
+      await page.waitForFunction(()=>window.readyMs!==undefined && __dbg.state==='title');
+      return page.evaluate(()=>window.readyMs);
+    }
+    async function tapButton(id) {
+      await page.waitForFunction(id=>__dbg.buttons.some(b=>b.id===id),id);
+      const [x,y]=await page.evaluate(id=>{
+        const {buttons,view}=__dbg,b=buttons.find(b=>b.id===id);
+        return [view.offX+b.x*view.scale,view.offY+b.y*view.scale];
+      },id);
+      await page.touchscreen.tap(x,y);
+    }
+    const wallet=()=>page.evaluate(()=>__dbg.coins());
+    const screenshot=type=>page.screenshot({path:path.join(root,'shots',name+'_'+type+'.png'),scale:'css'});
+    await page.goto(url);
+    const first=await ready();
+    assert.deepEqual(await page.evaluate(()=>[innerWidth,innerHeight]),[device.viewport.width,device.viewport.height]);
+    const startTower=await page.evaluate(()=>__dbg.tower.tp.N);
+    if(name==='iphone') {
+      assert.equal(startTower,2);
+      assert.equal(await wallet(),cloud.earned-cloud.spent);
+      assert.ok(Object.values(cloud.up).some(level=>level>0));
+      assert.equal(await page.evaluate(()=>__dbg.run.cp),1);
+    }
+    await page.reload();
+    const repeat=await ready();
+    await tapButton('play');
+    const target=await page.evaluate(()=>{
+      const {view,ball,camY}=__dbg;
+      return [view.offX+ball.x*view.scale,view.offY+(ball.y-camY-135)*view.scale];
+    });
+    await page.touchscreen.tap(...target);
+    assert.ok(await page.evaluate(()=>touchVerified && __dbg.ball.onPlatform===null && __dbg.ball.charges<__dbg.chargesMax()));
+    await page.addScriptTag({content:'{const module={exports:{}};'+bot+'\nwindow.mobileBot=module.exports;}'});
+    for(let n=startTower;n<=(name==='android'?1:5);n++) {
+      if(n===5) {
+        const pause=await page.evaluate(()=>{const {view}=__dbg;return [innerWidth/2,view.offY+33*view.scale];});
+        await page.touchscreen.tap(...pause);
+        await page.waitForFunction(()=>__dbg.awaitTap);
+        await screenshot('exam_pause');
+        await page.touchscreen.tap(...pause);
+      }
+      const outcome=await page.evaluate(()=>mobileBot.climbLive(__dbg));
+      assert.equal(outcome.state,'finish');
+      await page.waitForFunction(()=>__dbg.buttons.some(b=>b.id==='next'));
+      if(n===1) {
+        await screenshot('first_finish');
+        const prize=await page.evaluate(()=>__dbg.run.runCoins);
+        await tapButton('shop');await tapButton('buy');await tapButton('backFinish');
+        const bought=await wallet();
+        await tapButton('double');
+        await page.waitForFunction(()=>!__dbg.adBusy && __dbg.buttons.some(b=>b.id==='double'));
+        assert.equal(await wallet(),bought);
+        await page.evaluate(()=>{window.testRewardEnabled=true;});
+        await tapButton('double');
+        await page.waitForFunction(()=>__dbg.run.usedDouble);
+        assert.equal(await wallet(),bought+prize);
+        await page.waitForFunction(()=>!__dbg.buttons.some(b=>b.id==='double'));
+      }
+      if(n<5) await tapButton('next');
+    }
+    if(name==='android') {
+      const cp=await page.evaluate(()=>{
+        const d=__dbg, st={};
+        for(let i=0;i<12000 && d.state==='play' && !d.run.cp;i++) {mobileBot.botAct(d,st);d.update(1/60);}
+        return d.run.cp;
+      });
+      assert.equal(cp,1);
+    }
+    await page.waitForFunction(async()=>{const data=await readTestProfile();return data.tower===__dbg.save.tower && data.cp===__dbg.save.cp && data.earned===__dbg.save.earned && data.spent===__dbg.save.spent;});
+    const balance=await wallet();
+    await page.reload();
+    await ready();
+    assert.equal(await wallet(),balance);
+    assert.equal(await page.evaluate(()=>__dbg.tower.tp.N),name==='android'?2:6);
+    assert.deepEqual(errors,[]);
+    console.log(name,engine.name(),browser.version(),device.viewport,
+      'first/reload '+first+'/'+repeat+' ms, tower '+cloud.tower+', checkpoint '+cloud.cp+', coins '+(cloud.earned-cloud.spent));
+  } finally {await browser.close();}
+}
+
+(async()=>{
+  await fs.mkdir(path.join(root,'shots'),{recursive:true});
+  const bot=await fs.readFile(path.join(__dirname,'bot.js'),'utf8');
+  const server=await serveBuild();
+  try {
+    const url='http://127.0.0.1:'+server.address().port;
+    await testPhone('android',url,bot);
+    await testPhone('iphone',url,bot);
+  } finally {server.close();}
+})().catch(error=>{console.error(error);process.exitCode=1;});
