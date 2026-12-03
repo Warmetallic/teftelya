@@ -91,7 +91,7 @@ function titleScreen() {
   const hint = 'hint.' + (debut ? debut.type : tower.tp.theme);
   [T('hint1'), T('hint2'), T(hint)].forEach((l, i) => ctx.fillText(l, W / 2, H * 0.36 + i * 28, W - 32));
   if (tower.tp.mods.length) { ctx.fillStyle = '#ffe08a'; ctx.font = '700 16px system-ui'; ctx.fillText(modifiersText(tower.tp), W / 2, H * 0.36 + 86, W - 32); }
-  button('play', W / 2, H * 0.5, 260, 60, T('play'), '', false);
+  button('play', W / 2, H * 0.5, 260, 60, T(runInMenu ? 'resumeTower' : 'play'), '', false);
   const upcoming = towerMilestones().find(u => u.tower > tower.tp.N);
   if (upcoming) {
     ctx.font = '600 17px system-ui'; ctx.fillStyle = '#ffe4a3';
@@ -106,6 +106,12 @@ function titleScreen() {
   if (hasLooks) button('wardrobe',337,806,184,43,T('wardrobe'),'',false,'neutral',19);
   button('sound',83,41,134,37,T(soundEnabled?'soundOn':'soundOff'),'',false,'dim',15);
   button('language',W-62,41,100,37,({ru:'Русский',en:'English',tr:'Türkçe'})[LANG],'',false,'dim',15);
+  if (!biomePreview()) {
+    const account = YG.authorized === false ? T('cloud.guest')+' · ' : '';
+    const status = T('cloud.'+(YG.isMock ? 'local' : cloudStatus));
+    ctx.fillStyle = '#ece6da'; ctx.font = '600 16px system-ui';
+    ctx.fillText(account+status, W/2, 94, W-30);
+  }
 }
 function deadScreen(active) {
   clearButtons(); dim(0.72);
@@ -119,6 +125,7 @@ function deadScreen(active) {
   if (!run.usedContinue) { button('continue', W / 2, y, 300, 60, T('continueAd'), T('forAd'), true); y += 76; }
   if (run.cp > 0) { button('cp', W / 2, y, 300, 60, T('fromCp'), T('checkpoint', run.cp), false); y += 76; }
   button('restart', W / 2, y, 300, 60, T('restart'), '', false, run.cp > 0 ? 'neutral' : undefined);
+  button('home', W / 2, y + 71, 204, 48, T('pauseMenu'), '', false, 'dim', 20);
 }
 function finishScreen(active) {
   clearButtons(); dim(0.78);
@@ -192,6 +199,7 @@ function finishScreen(active) {
   button('home',canUpgrade?337:W/2,y+59,182,46,T('home'),'',false,'dim',20);
 }
 function pausedScreen(tapToContinue) {
+  clearButtons();
   dim(0.6); ctx.textAlign = 'center'; ctx.fillStyle = '#fff';
   ctx.font = '900 48px system-ui, sans-serif'; ctx.fillText(T('paused'), W / 2, H * 0.45);
   if (tapToContinue) { ctx.font = '800 24px system-ui, sans-serif'; ctx.fillStyle = '#ffe08a'; ctx.fillText(T('tapToContinue'), W / 2, H * 0.53); }
@@ -202,6 +210,9 @@ function pausedScreen(tapToContinue) {
     examTicket(n,518,T('exam.title',n),T('exam.prize',skinName(examSkin(n))));
     drawRankProgress(71,608,338);
     ctx.restore();
+  }
+  if (tapToContinue && state === 'play') {
+    button('pauseMenu', W/2, tower.tp.exam ? 730 : 544, 220, 54, T('pauseMenu'), '', false, 'neutral');
   }
 }
 function adStubScreen() {

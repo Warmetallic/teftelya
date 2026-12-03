@@ -25,8 +25,15 @@ async function serveBuild() {
   return server;
 }
 
-let cloud = {v:6, tower:1, worldSeed:42};
-async function testPhone(name,url,bot) {
+const labels = {
+  ru:['Играть','В меню','Продолжить башню','Магазин','Следующая башня'],
+  en:['Play','Main menu','Resume tower','Shop','Next tower'],
+  tr:['Oyna','Ana menü','Kuleye devam et','Mağaza','Sonraki kule'],
+};
+let cloud;
+async function testPhone(name,url,bot,language) {
+  const incoming=structuredClone(cloud);
+  const [play,menu,resume,shop,next]=labels[language];
   const {engine,device}=profiles[name], browser=await engine.launch();
   try {
     const context=await browser.newContext({...device,locale:'ru-RU'});
@@ -35,7 +42,7 @@ async function testPhone(name,url,bot) {
     await context.addInitScript(()=>{
       window.YaGames={init:async()=>({
         getStorage:async()=>localStorage,
-        getPlayer:async()=>({getData:readTestProfile,setData:writeTestProfile}),
+        getPlayer:async()=>({isAuthorized:()=>true,getData:readTestProfile,setData:writeTestProfile}),
         features:{LoadingAPI:{ready:()=>{window.readyMs=Math.round(performance.now());}}},
         adv:{showRewardedVideo:({callbacks})=>{
           if(window.testRewardEnabled) callbacks.onRewarded();
@@ -60,21 +67,26 @@ async function testPhone(name,url,bot) {
       await page.touchscreen.tap(x,y);
     }
     const wallet=()=>page.evaluate(()=>__dbg.coins());
-    const screenshot=type=>page.screenshot({path:path.join(root,'shots',name+'_'+type+'.png'),scale:'css'});
+    const screenshot=type=>page.screenshot({path:path.join(root,'shots',name+'_'+type+(language==='ru'?'':'_'+language)+'.png'),scale:'css'});
+    const label=(id,expected)=>page.waitForFunction(([id,expected])=>__dbg.buttons.some(b=>b.id===id && b.label===expected),[id,expected]);
     await page.goto(url);
     const first=await ready();
     assert.deepEqual(await page.evaluate(()=>[innerWidth,innerHeight]),[device.viewport.width,device.viewport.height]);
     const startTower=await page.evaluate(()=>__dbg.tower.tp.N);
     if(name==='iphone') {
       assert.equal(startTower,2);
-      assert.equal(await wallet(),cloud.earned-cloud.spent);
-      assert.ok(Object.values(cloud.up).some(level=>level>0));
+      assert.equal(await wallet(),incoming.earned-incoming.spent);
+      assert.ok(Object.values(incoming.up).some(level=>level>0));
+      assert.deepEqual(await page.evaluate(()=>__dbg.save.up),incoming.up);
       assert.equal(await page.evaluate(()=>__dbg.run.cp),1);
     }
+    for(let i=0;i<2 && await page.evaluate(()=>__dbg.lang)!==language;i++) await tapButton('language');
+    await label('play',play);
     await tapButton('sound');
     assert.equal(await page.evaluate(()=>__dbg.soundEnabled),false);
     await page.reload();
     const repeat=await ready();
+    await label('play',play);
     assert.equal(await page.evaluate(()=>__dbg.soundEnabled),false);
     await tapButton('play');
     const target=await page.evaluate(()=>{
@@ -92,7 +104,14 @@ async function testPhone(name,url,bot) {
         throw new Error('Игра должна ждать касания после возврата в окно');
       return charges;
     });
-    await page.touchscreen.tap(...target);
+    await label('pauseMenu',menu);
+    if (name==='iphone' && language==='ru') await screenshot('pause_menu');
+    await tapButton('pauseMenu');
+    await label('shop',shop);
+    await tapButton('shop');
+    await tapButton('backTitle');
+    await label('play',resume);
+    await tapButton('play');
     assert.deepEqual(await page.evaluate(()=>[__dbg.ball.charges,__dbg.YG.gameplayActive,__dbg.soundEnabled]),[chargesBeforeResume,true,false]);
     await page.addScriptTag({content:'{const module={exports:{}};'+bot+'\nwindow.mobileBot=module.exports;}'});
     for(let n=startTower;n<=(name==='android'?1:5);n++) {
@@ -105,7 +124,7 @@ async function testPhone(name,url,bot) {
       }
       const outcome=await page.evaluate(()=>mobileBot.climbLive(__dbg));
       assert.equal(outcome.state,'finish');
-      await page.waitForFunction(()=>__dbg.buttons.some(b=>b.id==='next'));
+      await label('next',next);
       if(n===1) {
         await screenshot('first_finish');
         const prize=await page.evaluate(()=>__dbg.run.runCoins);
@@ -137,7 +156,7 @@ async function testPhone(name,url,bot) {
     assert.equal(await wallet(),balance);
     assert.equal(await page.evaluate(()=>__dbg.tower.tp.N),name==='android'?2:6);
     assert.deepEqual(errors,[]);
-    console.log(name,engine.name(),browser.version(),device.viewport,
+    console.log(name,language,engine.name(),browser.version(),device.viewport,
       'first/reload '+first+'/'+repeat+' ms, tower '+cloud.tower+', checkpoint '+cloud.cp+', coins '+(cloud.earned-cloud.spent));
   } finally {await browser.close();}
 }
@@ -148,7 +167,10 @@ async function testPhone(name,url,bot) {
   const server=await serveBuild();
   try {
     const url='http://127.0.0.1:'+server.address().port;
-    await testPhone('android',url,bot);
-    await testPhone('iphone',url,bot);
+    for (const language of Object.keys(labels)) {
+      cloud={v:6,tower:1,worldSeed:42};
+      await testPhone('android',url,bot,language);
+      await testPhone('iphone',url,bot,language);
+    }
   } finally {server.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});

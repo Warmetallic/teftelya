@@ -4,7 +4,7 @@ const YG = {
   ysdk: null, isMock: true, lang: 'ru',
   gameplayActive: false, readySent: false,
   adStub: null,          // { kind: 'interstitial'|'rewarded', until } — оверлей заглушки рисует screens.js
-  _player: null, _playerTried: false, storage: null,
+  _player: null, _playerRequest: null, authorized: null, storage: null,
   log: [],               // журнал для тестов: 'ready' | 'start' | 'stop' | 'inter' | 'reward'
 };
 function _sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
@@ -103,10 +103,15 @@ YG.showRewarded = function () {
 YG.onPause = function (cb) { try { if (YG.ysdk) YG.ysdk.on('game_api_pause', cb); } catch (e) {} };
 YG.onResume = function (cb) { try { if (YG.ysdk) YG.ysdk.on('game_api_resume', cb); } catch (e) {} };
 YG._getPlayer = async function () {
-  if (YG._player || YG._playerTried || !YG.ysdk) return YG._player;
-  YG._playerTried = true;
-  try { YG._player = await YG.ysdk.getPlayer({ scopes: false }); } catch (e) { YG._player = null; }
-  return YG._player;
+  if (YG._player || !YG.ysdk) return YG._player;
+  if (!YG._playerRequest) {
+    YG._playerRequest = Promise.resolve().then(() => YG.ysdk.getPlayer()).then(player => {
+      YG._player = player;
+      YG.authorized = player?.isAuthorized?.() ?? null;
+      return player;
+    }).catch(() => null).finally(() => { YG._playerRequest = null; });
+  }
+  return YG._playerRequest;
 };
 const CLOUD_MOCK_KEY = 'teft_cloud_mock';
 // null — облако ответило пустым профилем; undefined — его содержимое неизвестно.

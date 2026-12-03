@@ -3,6 +3,7 @@
 const AD_INTERVAL = 180; // секунд между межстраничными показами — свой лимит поверх лимитов Яндекса
 const BZ_TAP = 12;        // кнопка берсерка ловит тап чуть шире своего круга
 let booted = false, paused = false, awaitTap = false, adBusy = false;
+let runInMenu = false;
 let tabHiddenDuringAd = false;
 let plays = 0, lastAdAt = 0, sessionT = 0; // lastAdAt = 0: первые AD_INTERVAL секунд сессии без межстраничной — осознанная отсрочка
 // башня из адреса для плейтеста без консоли: http://127.0.0.1:8765/?tower=3. Только localhost/127.0.0.1 — на площадке не действует
@@ -105,7 +106,17 @@ async function tryDouble() {
 function onTap(x, y) {
   if (!booted || adBusy || paused) return;
   audio();
-  if (awaitTap) { awaitTap = false; unmuteAudio(); YG.gameplayStart(); return; } // первый тап после паузы — не прыжок
+  if (awaitTap) {
+    awaitTap = false;
+    unmuteAudio();
+    const openMenu = hitButton(x, y)?.id === 'pauseMenu';
+    clearButtons();
+    if (openMenu) {
+      runInMenu = true;
+      state = 'title';
+    } else YG.gameplayStart();
+    return;
+  }
   if (state === 'play') { // тап по кнопке берсерка (видна при полной шкале) — суперсила, иначе прыжок в точку (тап по боковой зоне = у края поля)
     if (!ball.alive) return;
     if (Math.abs(x-PAUSE_BTN.x)<=PAUSE_BTN.radius && Math.abs(y-PAUSE_BTN.y)<=PAUSE_BTN.radius) {
@@ -116,7 +127,12 @@ function onTap(x, y) {
   }
   if ((state === 'dead' || state === 'finish') && tGame < 0.6) return;
   const b = hitButton(x, y); if (!b) return;
-  if (b.id === 'play') goPlay('start');
+  if (b.id === 'play' && runInMenu) {
+    runInMenu = false;
+    state = 'play';
+    YG.gameplayStart();
+  }
+  else if (b.id === 'play') goPlay('start');
   else if (b.id === 'continue') tryContinue();
   else if (b.id === 'cp') goPlay('cp');
   else if (b.id === 'restart') goPlay('restart');
@@ -205,7 +221,7 @@ let last = performance.now();
 function frame(now) {
   const dt = Math.min(0.033, Math.max(0, (now - last) / 1000)); last = now;
   if (booted) {
-    if (!paused && !awaitTap && !adBusy) { update(dt); sessionT += dt; }
+    if (!paused && !awaitTap && !adBusy && !runInMenu) { update(dt); sessionT += dt; }
     draw();
   } else loadingScreen();
   requestAnimationFrame(frame);

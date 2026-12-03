@@ -101,9 +101,9 @@ const ctx = new Proxy({}, { get: (t, k) => k === 'fillText' ? s => texts.push(St
   styles.length = 0; d.drawHazard({ type: 'knife', x: 240, y: d.camY + 300, by: d.camY + 150, t: 1.5, phase: 'wind' }); assert.ok(styles.includes('#ff5a36'), 'кромка ножа на замахе оранжево-красная');
   // смерть: причина, кнопки по флагам
   d.startTower(1); d.state = 'play'; d.die('blades'); d.deadScreen(false); assert.strictEqual(d.buttons.length, 0, 'до 0.6 с кнопок нет');
-  texts.length = 0; d.deadScreen(true); assert.ok(texts.includes('Шлёп!') && texts.includes('Лопасти')); assert.deepStrictEqual(d.buttons.map(b => b.id), ['continue', 'restart']);
-  d.run.cp = 1; d.deadScreen(true); assert.deepStrictEqual(d.buttons.map(b => b.id), ['continue', 'cp', 'restart']);
-  d.continueRun(); d.die('fall'); d.deadScreen(true); assert.deepStrictEqual(d.buttons.map(b => b.id), ['cp', 'restart'], 'продолжить один раз');
+  texts.length = 0; d.deadScreen(true); assert.ok(texts.includes('Шлёп!') && texts.includes('Лопасти')); assert.deepStrictEqual(d.buttons.map(b => b.id), ['continue', 'restart', 'home']);
+  d.run.cp = 1; d.deadScreen(true); assert.deepStrictEqual(d.buttons.map(b => b.id), ['continue', 'cp', 'restart', 'home']);
+  d.continueRun(); d.die('fall'); d.deadScreen(true); assert.deepStrictEqual(d.buttons.map(b => b.id), ['cp', 'restart', 'home'], 'продолжить один раз');
   const b = d.buttons[0]; assert.strictEqual(d.hitButton(b.x, b.y).id, 'cp'); assert.strictEqual(d.hitButton(b.x + b.w, b.y), null);
   // финиш: буква, галочки, награда, кнопки; после удвоения кнопки ×2 нет
   d.save.earned = d.save.spent;

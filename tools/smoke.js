@@ -18,6 +18,20 @@ async function runFlow(opts) {
   g.tap(240, 100); assert.strictEqual(d.state, 'title', 'тап мимо кнопки не стартует');
   const play = btn(d, 'play'); g.tap(play.x, play.y); await g.flush(); assert.strictEqual(d.state, 'play'); assert.strictEqual(d.YG.log.at(-1), 'start');
   const c0 = d.ball.charges; g.tap(300, 300); assert.strictEqual(d.ball.charges, c0 - 1, 'тап в игре — прыжок');
+  const airborne = () => [d.ball.x, d.ball.y, d.ball.vx, d.ball.vy, d.ball.charges, d.run.time, d.run.runCoins, d.run.cp];
+  g.step();
+  const frozen = airborne();
+  const press = id => { const b=btn(d,id); assert.ok(b,id); g.tap(b.x,b.y); };
+  g.key('Escape'); g.step(); press('pauseMenu'); g.step();
+  assert.equal(d.state,'title');
+  press('shop'); steps(g,90); assert.equal(d.state,'shop');
+  press('backTitle'); g.step();
+  assert.deepStrictEqual(airborne(),frozen);
+  assert.equal(d.YG.gameplayActive,false);
+  d.forceAdReady(); press('play');
+  assert.equal(d.state,'play'); assert.equal(d.YG.gameplayActive,true);
+  assert.deepStrictEqual(airborne(),frozen);
+  assert.ok(!d.YG.log.includes('inter'));
   // кнопка берсерка (плейтест владельца v2.2a, вместо тапа по Тефе): при полной шкале внизу справа — тап по ней включает
   // суперсилу без траты заряда, и в воздухе тоже; без полной шкалы, во время берсерка и после лимита кнопки нет — там
   // обычный прыжок; тап по самой Тефе — всегда прыжок

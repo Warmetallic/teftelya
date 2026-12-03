@@ -2,6 +2,9 @@
 // ---------- i18n: ru, tr, остальные языки → en; недостающий ключ ищется в en, потом в ru ----------
 const STR = {
   ru: {
+    pauseMenu: 'В меню', resumeTower: 'Продолжить башню',
+    'cloud.local':'Облако недоступно', 'cloud.saving':'Сохраняем в облако…', 'cloud.saved':'Сохранено в облаке',
+    'cloud.reload':'Общий прогресс обновлён · перезайди в игру', 'cloud.guest':'Гостевой профиль',
     soundOn: "Звук вкл.",
     soundOff: "Звук выкл.",
     strength: "Сила Тефы {n}",
@@ -146,6 +149,9 @@ const STR = {
     'die.fall': 'В пропасть!', 'die.fly': 'Укус мухи', 'die.blades': 'Лопасти', 'die.pan': 'Ожог на сковородке', 'die.oil': 'Горячее масло', 'die.knife': 'Нож',
   },
   en: {
+    pauseMenu: 'Main menu', resumeTower: 'Resume tower',
+    'cloud.local':'Cloud unavailable', 'cloud.saving':'Saving to cloud…', 'cloud.saved':'Saved to cloud',
+    'cloud.reload':'Shared progress updated · reopen the game', 'cloud.guest':'Guest profile',
     soundOn: "Sound on",
     soundOff: "Sound off",
     strength: "Strength {n}",
@@ -290,6 +296,9 @@ const STR = {
     'die.fall': 'Into the void!', 'die.fly': 'Fly bite', 'die.blades': 'Blades', 'die.pan': 'Burnt on the pan', 'die.oil': 'Hot oil', 'die.knife': 'Knife',
   },
   tr: {
+    pauseMenu: 'Ana menü', resumeTower: 'Kuleye devam et',
+    'cloud.local':'Buluta erişilemiyor', 'cloud.saving':'Buluta kaydediliyor…', 'cloud.saved':'Buluta kaydedildi',
+    'cloud.reload':'Ortak ilerleme güncellendi · oyunu yeniden aç', 'cloud.guest':'Misafir profili',
     soundOn: "Ses açık",
     soundOff: "Ses kapalı",
     strength: "Köftenin gücü {n}",

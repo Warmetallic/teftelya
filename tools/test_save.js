@@ -133,5 +133,21 @@ const ctx = new Proxy({}, { get: (t, k) => /Gradient$/.test(k) ? () => ({ addCol
   assert.equal(clean.dbg().save.earned,440);
   assert.equal(clean.dbg().save.cp,2);
   assert.equal(clean.dbg().save.worldSeed,cloudRecord.worldSeed);
+  // Телефон всё ещё открыт на старой башне: покупка не должна стереть чекпоинт с компьютера.
+  cloudRecord = { ...cloudRecord, tower:10, cp:1, up:{...cloudRecord.up,repel:3} };
+  online.dbg().save.spent=60;
+  online.dbg().save.up.meat=1;
+  online.dbg().persist();
+  await online.flush();
+  assert.deepStrictEqual([cloudRecord.tower,cloudRecord.cp,cloudRecord.up.repel,cloudRecord.up.meat,cloudRecord.spent],[10,1,3,1,60]);
+  assert.equal(online.dbg().tower.tp.N,9,'текущий забег продолжается на прежней башне');
+  let playerCalls=0;
+  const transient=require('./_env')(ctx,{YaGames:{init:async()=>({
+    getStorage:async()=>global.localStorage,
+    getPlayer:async()=>{ if(++playerCalls===1) throw Error('offline'); return player; }
+  })}});
+  await transient.boot();
+  assert.equal(playerCalls,2);
+  assert.deepStrictEqual([transient.dbg().save.tower,transient.dbg().save.cp],[10,1]);
   console.log('test_save ok');
 })().catch(e => { console.error(e); process.exit(1); });

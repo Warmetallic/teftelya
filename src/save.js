@@ -90,32 +90,48 @@ function _readLocal() {
   return null;
 }
 function _writeLocal(obj) { try { if (YG.storage) YG.storage.setItem(SAVE_KEY, JSON.stringify(obj)); } catch (e) {} }
-let cloudReadable = false, confirmedCloud = '', pendingCloud = null, writingCloud = false;
+let cloudStatus = 'local', confirmedCloud = '', pendingCloud = null, writingCloud = false;
 
-async function saveToCloud(snap) {
-  if (!cloudReadable) return;
-  pendingCloud = snap;
+async function saveToCloud(snap, initialCloud) {
+  pendingCloud = { snap, initialCloud };
   if (writingCloud) return;
   writingCloud = true;
   try {
     while (pendingCloud) {
-      const next = pendingCloud, json = JSON.stringify(next);
+      const { snap: next, initialCloud: known } = pendingCloud;
       pendingCloud = null;
-      if (json !== confirmedCloud && await YG.setData(next)) confirmedCloud = json;
+      if (JSON.stringify(next) === confirmedCloud) continue;
+      cloudStatus = 'saving';
+      // Другое устройство могло пройти башню, пока эта вкладка была открыта.
+      const remote = known !== undefined ? known : await YG.getData();
+      if (remote === undefined) { cloudStatus = 'local'; continue; }
+      const merged = mergeSaves(migrate(remote), next);
+      const json = JSON.stringify(merged);
+      if ((remote?.v !== SAVE_VERSION || !sameSave(remote, merged)) && !await YG.setData(merged)) {
+        cloudStatus = 'local';
+        continue;
+      }
+      confirmedCloud = json;
+      // Новую башню другого устройства применяем только при следующем запуске.
+      cloudStatus = sameSave(next, merged) ? 'saved' : 'reload';
     }
   } finally { writingCloud = false; }
 }
 async function loadSave() {
-  const cloudRaw = await YG.getData(), localRaw = _readLocal();
+  let cloudRaw = await YG.getData();
+  if (cloudRaw === undefined && !YG.isMock) {
+    await _sleep(350);
+    cloudRaw = await YG.getData();
+  }
+  const localRaw = _readLocal();
   const cloud = migrate(cloudRaw), local = migrate(localRaw);
   const merged = mergeSaves(cloud, local);
   if (merged.worldSeed === null) merged.worldSeed = crypto.getRandomValues(new Uint32Array(1))[0];
   Object.assign(save, merged);
   if (!localRaw || localRaw.v !== SAVE_VERSION || !sameSave(local, merged)) _writeLocal(merged);
-  // При недоступном облаке играем с локальной копией. При следующем входе сначала объединим обе.
-  cloudReadable = cloudRaw !== undefined;
+  cloudStatus = cloudRaw === undefined ? 'local' : 'saved';
   confirmedCloud = cloudRaw?.v === SAVE_VERSION ? JSON.stringify(cloud) : '';
-  saveToCloud(merged);
+  if (cloudRaw !== undefined) saveToCloud(merged, cloudRaw);
   return save;
 }
 // вызывать только при смерти, финише, чекпоинте, наградах и покупках: лимит облака 100 запросов за 5 минут
