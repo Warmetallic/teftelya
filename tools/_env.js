@@ -43,6 +43,8 @@ module.exports = function makeEnv(ctx, opts = {}) {
   return {
     step: () => { t += 16; const f = cb; cb = null; if (f) f(t); },
     tap: (x, y = 400) => listeners.pointerdown({ preventDefault: noop, clientX: x, clientY: y }),
+    touch: (type,x,y,id=1) => listeners[type]({type,pointerType:'touch',pointerId:id,clientX:x,clientY:y,preventDefault:noop}),
+    keyUp: code => listeners['win:keyup']({code}),
     key: code => listeners['win:keydown']({ code, repeat: false, preventDefault: noop }),
     fire: name => { const f = listeners['win:' + name]; if (f) f({}); },
     hide: () => { global.document.hidden = true; const f = listeners['doc:visibilitychange']; if (f) f({}); },

@@ -16,7 +16,7 @@
 
 **Как играть**
 
-Коснись платформы или щёлкни мышью там, куда хочешь приземлиться. Ещё одно касание в воздухе меняет траекторию и тратит заряд. Посадка возвращает заряды. На клавиатуре A и D или стрелки влево и вправо задают прыжок в сторону, пробел — вверх. Собирай еду, чтобы заполнить шкалу берсерка. Активируй его кнопкой с молнией или клавишей E. Цель — пересечь линию крыши. Пауза — кнопка Ⅱ вверху экрана или Esc.
+На телефоне коснись нижней трети экрана и веди палец в сторону прыжка. По дуге видно направление и дальность. Отпусти, чтобы прыгнуть. Верни палец к началу жеста, чтобы отменить. Мышью щёлкни по цели. Стрелками или WASD подстрой прицел, пробелом прыгни. В воздухе можно прыгнуть ещё раз за заряд. Посадка возвращает заряды. Еда заряжает берсерк, молния или E включает его. Пересеки линию крыши, чтобы пройти башню. Для паузы нажми Ⅱ или Esc.
 
 ## English
 
@@ -34,7 +34,7 @@ A glass shelf sends your meatball sliding. A cellar rat runs off with a bite. In
 
 **How to play**
 
-Tap or click where you want to land. Tap again in the air to redirect your jump. Each jump spends a charge and landing refills your charges. On a keyboard, press A or D or the left and right arrows to jump sideways, and Space to jump up. Collect food to fill the berserk meter, then press the lightning button or E. Cross the roof line to finish. Press Esc or tap the pause button at the top to take a break.
+On a phone, drag in the bottom third of the screen to aim. Follow the dotted arc and release to jump. Drag back to your starting point to cancel. With a mouse, click your target. With a keyboard, aim with the arrows or WASD and jump with Space. Jump again in the air to spend a charge and change direction. Landing restores charges. Food fills the berserk meter. Press the lightning bolt or E to activate it. Cross the roof line to finish. Press Ⅱ or Esc to pause.
 
 ## Türkçe
 
@@ -52,4 +52,4 @@ Buzdolabının cam raflarında kay, kilerdeki fareye lokma kaptırma. Çay odas�
 
 **Nasıl oynanır**
 
-İnmek istediğin yere dokun veya fareyle tıkla. Havadayken tekrar dokunarak yönünü değiştirebilirsin. Her zıplamada bir hak harcarsın. Bir platforma indiğinde hakların yenilenir. Klavyede A ve D ya da sol ve sağ oklarla yanlara, boşluk tuşuyla yukarı zıpla. Yiyecek toplayıp göstergeyi doldur. Şimşek düğmesine veya E tuşuna basarak özel gücünü kullan. Kuleyi bitirmek için çatı çizgisini geç. Duraklatmak için üstteki Ⅱ düğmesine veya Esc tuşuna bas.
+Telefonda ekranın alt üçte birlik bölümünde parmağını zıplamak istediğin yöne kaydır. Noktalı yayı izleyip parmağını bırak. İptal etmek için başlangıç noktasına dön. Fareyle hedefe tıkla. Klavyede oklarla veya WASD ile nişan al, boşluk tuşuyla zıpla. Havadayken bir hak harcayarak tekrar zıplayabilirsin. Yere indiğinde hakların yenilenir. Yiyeceklerle göstergeyi doldur, şimşeğe veya E tuşuna basarak özel gücünü kullan. Kuleyi bitirmek için çatı çizgisini geç. Duraklatmak için Ⅱ veya Esc tuşuna bas.

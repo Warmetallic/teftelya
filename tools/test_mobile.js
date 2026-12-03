@@ -89,11 +89,32 @@ async function testPhone(name,url,bot,language) {
     await label('play',play);
     assert.equal(await page.evaluate(()=>__dbg.soundEnabled),false);
     await tapButton('play');
-    const target=await page.evaluate(()=>{
-      const {view,ball,camY}=__dbg;
-      return [view.offX+ball.x*view.scale,view.offY+(ball.y-camY-135)*view.scale];
+    const pad=await page.evaluate(()=>{
+      const {view}=__dbg;
+      return {x:view.offX+190*view.scale,y:view.offY+760*view.scale,scale:view.scale};
     });
-    await page.touchscreen.tap(...target);
+    if (name==='android') {
+      const finger=await context.newCDPSession(page);
+      const point={x:pad.x,y:pad.y};
+      const plate=await page.evaluate(()=>{
+        const {tower,platforms,ball}=__dbg;
+        const p=platforms.find(p=>p.id===tower.path[1]);
+        return {id:p.id,dx:p.x-ball.x,rise:ball.y+ball.r-p.y};
+      });
+      await finger.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[point]});
+      await finger.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{
+        x:pad.x+plate.dx/4*pad.scale,y:pad.y+(120-plate.rise)/3*pad.scale
+      }]});
+      assert.equal(await page.evaluate(()=>__dbg.ball.charges),await page.evaluate(()=>__dbg.chargesMax()));
+      if (language==='ru') await screenshot('thumb_aim');
+      await finger.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+      await finger.detach();
+      await page.waitForFunction(id=>__dbg.ball.onPlatform===id,plate.id,{timeout:3500});
+      await page.touchscreen.tap(pad.x,pad.y);
+    } else {
+      await page.touchscreen.tap(pad.x,pad.y);
+      assert.equal(await page.evaluate(()=>__dbg.ball.vx),0);
+    }
     assert.ok(await page.evaluate(()=>touchVerified && __dbg.ball.onPlatform===null && __dbg.ball.charges<__dbg.chargesMax()));
     const chargesBeforeResume = await page.evaluate(async () => {
       window.dispatchEvent(new Event('blur'));

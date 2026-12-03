@@ -89,7 +89,7 @@ function titleScreen() {
   ctx.fillStyle='rgba(255,255,255,0.85)';ctx.font='500 19px system-ui';
   const debut = towerMilestones().find(u => u.tower === tower.tp.N);
   const hint = 'hint.' + (debut ? debut.type : tower.tp.theme);
-  [T('hint1'), T('hint2'), T(hint)].forEach((l, i) => ctx.fillText(l, W / 2, H * 0.36 + i * 28, W - 32));
+  [T(navigator.maxTouchPoints>0?'thumbHint':'hint1'), T('hint2'), T(hint)].forEach((l, i) => ctx.fillText(l, W / 2, H * 0.36 + i * 28, W - 32));
   if (tower.tp.mods.length) { ctx.fillStyle = '#ffe08a'; ctx.font = '700 16px system-ui'; ctx.fillText(modifiersText(tower.tp), W / 2, H * 0.36 + 86, W - 32); }
   button('play', W / 2, H * 0.5, 260, 60, T(runInMenu ? 'resumeTower' : 'play'), '', false);
   const upcoming = towerMilestones().find(u => u.tower > tower.tp.N);

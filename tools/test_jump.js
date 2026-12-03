@@ -29,5 +29,39 @@ const ctx = new Proxy({}, { get: (t, k) => /Gradient$/.test(k) ? () => ({ addCol
   f = fly(100, -100 - r, r, 280, -220); assert.ok(Math.abs(f.x - 280) < 4, 'ряд выше достижим: ' + f.x);
   // новые поля тела
   assert.strictEqual(d.ball.charges, 3); assert.strictEqual(d.ball.onPlatform, null); assert.strictEqual(d.ball.sq, 0);
+  await g.boot();
+  const play=d.buttons.find(b=>b.id==='play'); g.tap(play.x,play.y);
+  const charges=d.ball.charges;
+  for (const end of ['pointercancel','lostpointercapture']) {
+    g.touch('pointerdown',260,760); g.touch('pointermove',300,735); g.touch(end,300,735);
+    g.touch('pointerup',300,735); assert.equal(d.ball.charges,charges);
+  }
+  g.touch('pointerdown',260,760); g.touch('pointermove',300,735);
+  g.touch('pointerup',260,760); assert.equal(d.ball.charges,charges,'возврат к началу отменяет жест');
+  g.touch('pointerdown',260,760); g.touch('pointermove',300,735);
+  g.hide(); g.show(); g.touch('pointerup',300,735); g.tap(240,320);
+  assert.equal(d.ball.charges,charges,'пауза отменяет прицел');
+  g.touch('pointerdown',260,760); g.touch('pointermove',300,735);
+  g.touch('pointerup',100,700,2); assert.equal(d.ball.charges,charges,'второй палец не запускает прыжок');
+  const expected=d.aimJump(d.ball.x,d.ball.y,d.ball.r,d.ball.x+160,d.ball.y+d.ball.r-195);
+  g.touch('pointerup',300,735);
+  assert.deepEqual([d.ball.vx,d.ball.vy,d.ball.charges],[expected.vx,expected.vy,charges-1]);
+  g.touch('pointerdown',110,760); g.touch('pointerup',85,750);
+  assert.ok(d.ball.vx<0 && d.ball.charges===charges-2,'смена направления в воздухе левой рукой');
+  d.restartTower();
+  const plate=d.platforms.find(p=>p.id===d.tower.path[1]);
+  const direction=plate.x<d.ball.x?'ArrowLeft':'ArrowRight';
+  const aimFrames=Math.round((Math.abs(plate.x-d.ball.x)-10)/(350*.016));
+  g.key(direction);
+  for(let i=0;i<aimFrames;i++) g.step();
+  g.keyUp(direction);
+  const riseDelta=d.ball.y+d.ball.r-plate.y-120;
+  for(let i=0;i<Math.round(Math.abs(riseDelta)/10);i++) {
+    const height=riseDelta>0?'ArrowUp':'ArrowDown'; g.key(height); g.keyUp(height);
+  }
+  assert.equal(d.ball.charges,d.chargesMax());
+  g.key('Space');
+  for(let i=0;i<80 && d.ball.onPlatform!==plate.id;i++) g.step();
+  assert.equal(d.ball.onPlatform,plate.id,'клавиатурой можно прицелиться и попасть на выбранную тарелку');
   console.log('test_jump ok');
 })().catch(e => { console.error(e); process.exit(1); });
