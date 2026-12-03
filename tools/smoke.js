@@ -36,17 +36,22 @@ async function runFlow(opts) {
   const dbl = btn(d, 'double'); assert.ok(dbl, 'кнопка ×2');
   g.tap(dbl.x, dbl.y); assert.ok(d.adBusy, 'во время рекламы ввод заблокирован'); g.fire('blur'); assert.ok(!d.paused, 'пауза во время рекламы игнорируется');
   const rewardsBefore = d.YG.log.filter(x => x === 'reward').length; g.tap(dbl.x, dbl.y);
+  g.hide(); g.show();
   await g.flush(); g.step(); assert.strictEqual(d.YG.log.filter(x => x === 'reward').length, rewardsBefore, 'второй тап во время рекламы не запускает вторую');
   assert.ok(d.run.usedDouble);
+  assert.ok(!d.awaitTap && !d.audioMuted && !d.YG.gameplayActive, 'после удвоения финиш остаётся доступен');
   // следующая башня → башня 2, межстраничная по интервалу
   d.forceAdReady(); const next = btn(d, 'next'); g.tap(next.x, next.y); await g.flush(); g.step();
   assert.strictEqual(d.state, 'play'); assert.strictEqual(d.tower.tp.N, 2); assert.ok(d.YG.log.includes('inter'), 'межстраничная перед следующей башней'); assert.strictEqual(d.YG.log.at(-1), 'start');
   // смерть от лопастей → экран смерти → продолжить за rewarded → на последней платформе
   d.die('blades'); steps(g, 60); assert.strictEqual(d.state, 'dead');
   const cont = btn(d, 'continue'); assert.ok(cont); g.tap(cont.x, cont.y);
-  g.hide(); await g.flush(); g.step();
+  g.hide();
+  if (opts.YaGames) g.show(); // Площадка ещё держит ролик, а вкладка уже вернулась.
+  await g.flush(); g.step();
   assert.strictEqual(d.state, 'play'); assert.ok(d.ball.alive);
-  assert.ok(d.paused && d.audioMuted && !d.YG.gameplayActive, 'награда в фоне не возобновляет звук и SDK');
+  assert.strictEqual(d.paused, !opts.YaGames);
+  assert.ok(d.audioMuted && !d.YG.gameplayActive, 'возврат после награды ждёт касания при обоих порядках событий');
   g.show(); assert.ok(d.awaitTap); g.tap(220, 360);
   assert.strictEqual(d.YG.log.at(-1), 'start');
   // вторая смерть: «Продолжить» больше нет; «Заново» строит башню с нуля
@@ -57,8 +62,14 @@ async function runFlow(opts) {
   d.die('fall'); steps(g, 60); { const b = btn(d, 'restart'); g.tap(b.x, b.y); } await g.flush(); g.step();
   assert.strictEqual(d.state, 'play'); assert.strictEqual(inters(), n0, 'интервал 180 с не истёк после рекламы перед башней 2');
   d.die('fall'); steps(g, 60); d.forceAdReady(); { const b = btn(d, 'restart'); g.tap(b.x, b.y); }
-  assert.ok(d.adBusy, 'во время межстраничной ввод заблокирован'); g.tap(240, 300); await g.flush(); g.step();
-  assert.strictEqual(inters(), n0 + 1); assert.strictEqual(d.state, 'play'); assert.strictEqual(d.YG.log.at(-1), 'start');
+  assert.ok(d.adBusy, 'во время межстраничной ввод заблокирован'); g.tap(240, 300);
+  g.hide(); g.show(); await g.flush(); g.step();
+  assert.strictEqual(inters(), n0 + 1); assert.strictEqual(d.state, 'play');
+  assert.ok(d.awaitTap && d.audioMuted && !d.YG.gameplayActive, 'возврат во вкладку до закрытия рекламы сохраняет паузу в новой башне');
+  const afterAdTime = d.run.time, afterAdCharges = d.ball.charges;
+  steps(g, 10); assert.strictEqual(d.run.time, afterAdTime);
+  g.tap(240, 300); assert.strictEqual(d.ball.charges, afterAdCharges);
+  assert.ok(!d.awaitTap && !d.audioMuted && d.YG.gameplayActive);
   d.die('fall'); steps(g, 60); { const b = btn(d, 'restart'); g.tap(b.x, b.y); } await g.flush(); g.step();
   assert.strictEqual(inters(), n0 + 1, 'интервал 180 с соблюдён');
   // пауза по скрытию вкладки: возврат по тапу без прыжка; клавиатура прыгает
@@ -100,8 +111,10 @@ async function runNoReward(opts) {
   await g.boot();
   const play = btn(d, 'play'); g.tap(play.x, play.y); await g.flush();
   d.die('blades'); steps(g, 60);
-  const cont = btn(d, 'continue'); assert.ok(cont); g.tap(cont.x, cont.y); await g.flush(); g.step();
+  const cont = btn(d, 'continue'); assert.ok(cont); g.tap(cont.x, cont.y);
+  g.hide(); g.show(); await g.flush(); g.step();
   assert.strictEqual(d.state, 'dead', 'награды нет → остаёмся на экране смерти'); assert.ok(!d.ball.alive);
+  assert.ok(btn(d, 'continue') && !d.awaitTap && !d.audioMuted && !d.YG.gameplayActive);
   return d;
 }
 (async () => {

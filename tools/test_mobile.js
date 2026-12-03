@@ -71,8 +71,11 @@ async function testPhone(name,url,bot) {
       assert.ok(Object.values(cloud.up).some(level=>level>0));
       assert.equal(await page.evaluate(()=>__dbg.run.cp),1);
     }
+    await tapButton('sound');
+    assert.equal(await page.evaluate(()=>__dbg.soundEnabled),false);
     await page.reload();
     const repeat=await ready();
+    assert.equal(await page.evaluate(()=>__dbg.soundEnabled),false);
     await tapButton('play');
     const target=await page.evaluate(()=>{
       const {view,ball,camY}=__dbg;
@@ -80,6 +83,17 @@ async function testPhone(name,url,bot) {
     });
     await page.touchscreen.tap(...target);
     assert.ok(await page.evaluate(()=>touchVerified && __dbg.ball.onPlatform===null && __dbg.ball.charges<__dbg.chargesMax()));
+    const chargesBeforeResume = await page.evaluate(async () => {
+      window.dispatchEvent(new Event('blur'));
+      const {time} = __dbg.run, {charges} = __dbg.ball;
+      window.dispatchEvent(new Event('focus'));
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      if (!__dbg.awaitTap || !__dbg.audioMuted || __dbg.YG.gameplayActive || __dbg.run.time !== time)
+        throw new Error('Игра должна ждать касания после возврата в окно');
+      return charges;
+    });
+    await page.touchscreen.tap(...target);
+    assert.deepEqual(await page.evaluate(()=>[__dbg.ball.charges,__dbg.YG.gameplayActive,__dbg.soundEnabled]),[chargesBeforeResume,true,false]);
     await page.addScriptTag({content:'{const module={exports:{}};'+bot+'\nwindow.mobileBot=module.exports;}'});
     for(let n=startTower;n<=(name==='android'?1:5);n++) {
       if(n===5) {

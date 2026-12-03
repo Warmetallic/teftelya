@@ -3,6 +3,7 @@
 const AD_INTERVAL = 180; // секунд между межстраничными показами — свой лимит поверх лимитов Яндекса
 const BZ_TAP = 12;        // кнопка берсерка ловит тап чуть шире своего круга
 let booted = false, paused = false, awaitTap = false, adBusy = false;
+let tabHiddenDuringAd = false;
 let plays = 0, lastAdAt = 0, sessionT = 0; // lastAdAt = 0: первые AD_INTERVAL секунд сессии без межстраничной — осознанная отсрочка
 // башня из адреса для плейтеста без консоли: http://127.0.0.1:8765/?tower=3. Только localhost/127.0.0.1 — на площадке не действует
 function devTower() {
@@ -38,6 +39,7 @@ async function boot() {
 // Вкладка, окно и площадка снимают только собственную причину паузы.
 const pauseReasons = new Set();
 function pauseGame(reason = 'sdk') {
+  if (adBusy && reason === 'hidden') tabHiddenDuringAd = true;
   pauseReasons.add(reason);
   if (paused) return;
   paused = true; muteAudio();
@@ -61,35 +63,43 @@ window.addEventListener('message', event => {
       event.data?.type === 'mousetrap-design') setMousetrapDesign(event.data.design);
 });
 // общий каркас показа рекламы: блокируем ввод и цикл, глушим звук; если вкладку скрыли во время рекламы — после неё пауза
-async function showAd(fn) {
-  adBusy = true; muteAudio();
-  try { return await fn(); }
+async function showAd(fn, applyResult) {
+  adBusy = true; tabHiddenDuringAd = document.hidden; muteAudio();
+  try { applyResult(await fn()); }
   finally {
-    adBusy = false;
     if (document.hidden) pauseGame('hidden');
+    adBusy = false;
+    if (tabHiddenDuringAd && state === 'play' && ball.alive) awaitTap = true;
     if (!paused && !awaitTap) unmuteAudio();
   }
 }
-// старт забега: 'start' с титула, 'cp' с чекпоинта, 'restart' заново, 'next' следующая башня. Межстраничная — не на первом старте сессии и не чаще AD_INTERVAL
-async function goPlay(kind) {
-  plays++;
-  if (plays > 1 && sessionT - lastAdAt >= AD_INTERVAL) { const r = await showAd(() => YG.showInterstitial()); if (r.shown) lastAdAt = sessionT; }
+function enterRun(kind) {
   if (kind === 'cp') restartFromCp(); else if (kind === 'restart') restartTower(); else if (kind === 'next') nextTower(); else state = 'play';
   artPrepare(tower.tp.theme, 0).then(artWarmLoop); // тема башни печётся до первого кадра (обычно уже испечена прогревом), дальше греем следующую
+}
+// 'start' с титула, 'cp' с чекпоинта, 'restart' заново, 'next' следующая башня.
+async function goPlay(kind) {
+  plays++;
+  if (plays > 1 && sessionT - lastAdAt >= AD_INTERVAL) {
+    await showAd(() => YG.showInterstitial(), result => {
+      if (result.shown) lastAdAt = sessionT;
+      enterRun(kind);
+    });
+  } else enterRun(kind);
   if (!paused && !awaitTap) YG.gameplayStart();
 }
 async function tryContinue() {
   if (run.usedContinue) return;
-  const r = await showAd(() => YG.showRewarded());
-  if (r.rewarded) {
-    lastAdAt = sessionT; continueRun();
-    if (!paused && !awaitTap) YG.gameplayStart();
-  }
+  await showAd(() => YG.showRewarded(), result => {
+    if (result.rewarded) { lastAdAt = sessionT; continueRun(); }
+  });
+  if (state === 'play' && !paused && !awaitTap) YG.gameplayStart();
 }
 async function tryDouble() {
   if (run.usedDouble || run.runCoins < DOUBLE_MIN_COINS) return;
-  const r = await showAd(() => YG.showRewarded());
-  if (r.rewarded) { lastAdAt = sessionT; doubleCoins(); }
+  await showAd(() => YG.showRewarded(), result => {
+    if (result.rewarded) { lastAdAt = sessionT; doubleCoins(); }
+  });
 }
 // --- ввод ---
 function onTap(x, y) {
