@@ -169,8 +169,12 @@ const ctx = new Proxy({}, { get: (t, k) => k === 'fillText' ? s => texts.push(St
       assert.equal(menu.view.offY + play.y * menu.view.scale, menu.view.winH / 2, 'центр кнопки по высоте игрового окна');
       const mods = [...lines].find(([text]) => text.endsWith('+' + menu.tower.tp.bonusPct + '%'));
       assert.ok(mods, 'на титуле показаны модификаторы башни '+n);
-      const gap = (play.y - play.h / 2 - mods[1].bottom) * menu.view.scale;
-      assert.ok(gap >= 18, lang+' · башня '+n+' · отступ над кнопкой '+gap.toFixed(1)+' px');
+      const debut = menu.towerMilestones().find(u => u.tower === n);
+      const paragraph = lines.get(menu.T('hint.' + (debut?.type ?? menu.tower.tp.theme)));
+      const above = (mods[1].top - paragraph.bottom) * menu.view.scale;
+      const below = (play.y - play.h / 2 - mods[1].bottom) * menu.view.scale;
+      assert.ok(above > 0 && Math.abs(above - below) <= 1,
+        lang+' · башня '+n+' · отступы вокруг модификатора '+above.toFixed(1)+' и '+below.toFixed(1)+' px');
       const next = menu.towerMilestones().find(u => u.tower > n);
       const hint = lines.get(menu.T('until.'+next.type, next.tower-n));
       assert.ok(hint.top > play.y + play.h / 2 && hint.bottom < 551);

@@ -79,12 +79,13 @@ function wardrobeScreen() {
 
 function titleScreen() {
   clearButtons(); dim(0.6);
-  const playY = H / 2;
+  const playY = H / 2, playHeight = 60;
   const debut = towerMilestones().find(u => u.tower === tower.tp.N);
   const hints = [T(navigator.maxTouchPoints>0?'thumbHint':'hint1'), T('hint2'), T('hint.' + (debut ? debut.type : tower.tp.theme))];
   const modifier = modifiersText(tower.tp);
-  const lastLineY = playY - 66, lineHeight = 28;
-  const firstHintY = lastLineY - (hints.length - 1) * lineHeight - (modifier ? lineHeight : 0);
+  const lineHeight = 28;
+  const lastHintY = playY - 66 - (modifier ? lineHeight : 0);
+  const firstHintY = lastHintY - (hints.length - 1) * lineHeight;
   const titleY = firstHintY - 120;
   ctx.textAlign = 'center'; ctx.fillStyle = '#fff';
   ctx.font = '900 56px system-ui, sans-serif'; ctx.fillText(T('tower') + ' ' + tower.tp.N, W / 2, titleY);
@@ -95,10 +96,14 @@ function titleScreen() {
   ctx.fillStyle='rgba(255,255,255,0.85)';ctx.font='500 19px system-ui';
   hints.forEach((line, i) => ctx.fillText(line, W / 2, firstHintY + i * lineHeight, W - 32));
   if (modifier) {
+    const paragraphBottom = lastHintY + (ctx.measureText(hints[hints.length - 1])?.actualBoundingBoxDescent ?? 4);
+    const gapCenter = (paragraphBottom + playY - playHeight / 2) / 2;
     ctx.fillStyle = '#ffe08a'; ctx.font = '700 16px system-ui';
-    ctx.fillText(modifier, W / 2, lastLineY, W - 32);
+    const ink = ctx.measureText(modifier);
+    const baseline = gapCenter + ((ink?.actualBoundingBoxAscent ?? 12) - (ink?.actualBoundingBoxDescent ?? 3)) / 2;
+    ctx.fillText(modifier, W / 2, baseline, W - 32);
   }
-  button('play', W / 2, playY, 260, 60, T(runInMenu ? 'resumeTower' : 'play'), '', false);
+  button('play', W / 2, playY, 260, playHeight, T(runInMenu ? 'resumeTower' : 'play'), '', false);
   const upcoming = towerMilestones().find(u => u.tower > tower.tp.N);
   if (upcoming) {
     ctx.font = '600 17px system-ui'; ctx.fillStyle = '#ffe4a3';
