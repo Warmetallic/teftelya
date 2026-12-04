@@ -16,7 +16,7 @@
 
 **Как играть**
 
-На телефоне коснись нижней трети экрана и веди палец в сторону прыжка. По дуге видно направление и дальность. Отпусти, чтобы прыгнуть. Верни палец к началу жеста, чтобы отменить. Мышью щёлкни по цели. Стрелками или WASD подстрой прицел, пробелом прыгни. В воздухе можно прыгнуть ещё раз за заряд. Посадка возвращает заряды. Еда заряжает берсерк, молния или E включает его. Пересеки линию крыши, чтобы пройти башню. Для паузы нажми Ⅱ или Esc.
+Коснись экрана, чтобы прыгнуть. Держи палец внизу и веди его влево или вправо, чтобы попасть на тарелку. Короткое касание даёт низкий прыжок, удержание — высокий. На клавиатуре двигайся стрелками ← → или A/D, прыгай пробелом. Мышью щёлкни по цели. В воздухе можно развернуться или потратить заряд на ещё один прыжок. Посадка возвращает заряды. Еда заряжает берсерк, молния или E включает его. Пересеки линию крыши, чтобы пройти башню. Для паузы нажми Ⅱ или Esc.
 
 ## English
 
@@ -34,7 +34,7 @@ A glass shelf sends your meatball sliding. A cellar rat runs off with a bite. In
 
 **How to play**
 
-On a phone, drag in the bottom third of the screen to aim. Follow the dotted arc and release to jump. Drag back to your starting point to cancel. With a mouse, click your target. With a keyboard, aim with the arrows or WASD and jump with Space. Jump again in the air to spend a charge and change direction. Landing restores charges. Food fills the berserk meter. Press the lightning bolt or E to activate it. Cross the roof line to finish. Press Ⅱ or Esc to pause.
+Touch to jump. Keep your thumb near the bottom and slide left or right to steer onto a plate. Tap for a short hop or hold to jump higher. On a keyboard, steer with ← → or A/D and jump with Space. With a mouse, click your target. You can turn in midair or spend a charge to jump again. Landing restores all charges. Food fills the berserk meter. Press the lightning bolt or E to activate it. Cross the roof line to finish. Press Ⅱ or Esc to pause.
 
 ## Türkçe
 
@@ -52,4 +52,4 @@ Buzdolabının cam raflarında kay, kilerdeki fareye lokma kaptırma. Çay odas�
 
 **Nasıl oynanır**
 
-Telefonda ekranın alt üçte birlik bölümünde parmağını zıplamak istediğin yöne kaydır. Noktalı yayı izleyip parmağını bırak. İptal etmek için başlangıç noktasına dön. Fareyle hedefe tıkla. Klavyede oklarla veya WASD ile nişan al, boşluk tuşuyla zıpla. Havadayken bir hak harcayarak tekrar zıplayabilirsin. Yere indiğinde hakların yenilenir. Yiyeceklerle göstergeyi doldur, şimşeğe veya E tuşuna basarak özel gücünü kullan. Kuleyi bitirmek için çatı çizgisini geç. Duraklatmak için Ⅱ veya Esc tuşuna bas.
+Zıplamak için ekrana dokun. Başparmağını ekranın alt kısmında sağa sola kaydırarak tabağa yönel. Alçak bir sıçrama için kısa dokun, daha yükseğe zıplamak için basılı tut. Klavyede ← → veya A/D ile hareket et, boşluk tuşuyla zıpla. Fareyle hedefe tıkla. Havadayken yön değiştirebilir veya bir hak harcayıp yeniden zıplayabilirsin. Bir platforma indiğinde hakların yenilenir. Yiyeceklerle göstergeyi doldur, şimşeğe veya E tuşuna basarak özel gücünü kullan. Kuleyi bitirmek için çatı çizgisini geç. Duraklatmak için Ⅱ veya Esc tuşuna bas.

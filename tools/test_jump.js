@@ -31,37 +31,77 @@ const ctx = new Proxy({}, { get: (t, k) => /Gradient$/.test(k) ? () => ({ addCol
   assert.strictEqual(d.ball.charges, 3); assert.strictEqual(d.ball.onPlatform, null); assert.strictEqual(d.ball.sq, 0);
   await g.boot();
   const play=d.buttons.find(b=>b.id==='play'); g.tap(play.x,play.y);
-  const charges=d.ball.charges;
+  const b=d.ball, charges=d.chargesMax();
+  const frames=n=>{for(let i=0;i<n;i++) g.step();};
+  const finger=(event,x,id=1)=>g.touch(event,x,760,id);
+
+  finger('pointerdown',185);
+  assert.ok(b.onPlatform===null && b.vy<0 && b.charges===charges-1, 'касание у нижнего края сразу запускает прыжок');
+  const heldSpeed=b.vy, startX=b.x;
+  finger('pointermove',215); frames(8);
+  assert.ok(b.x>startX && b.vx>0);
+  finger('pointerdown',95,2); finger('pointerup',95,2);
+  finger('pointermove',155); frames(16);
+  assert.ok(b.vx<0 && b.charges===charges-1, 'разворот в воздухе одним пальцем сохраняет заряд');
+  finger('pointerup',155); frames(10);
+  assert.equal(b.vx,0, 'после отпускания боковое движение затухает');
+  finger('pointerdown',70); finger('pointerup',70);
+  assert.equal(b.charges,charges-2);
+  assert.ok(b.vy>heldSpeed && b.vy<0, 'короткий прыжок ниже удержанного');
+
   for (const end of ['pointercancel','lostpointercapture']) {
-    g.touch('pointerdown',260,760); g.touch('pointermove',300,735); g.touch(end,300,735);
-    g.touch('pointerup',300,735); assert.equal(d.ball.charges,charges);
+    d.restartTower();
+    finger('pointerdown',150); finger('pointermove',180); frames(4);
+    finger(end,180); finger('pointermove',120); frames(8);
+    assert.deepEqual([b.vx,b.charges],[0,charges-1]);
   }
-  g.touch('pointerdown',260,760); g.touch('pointermove',300,735);
-  g.touch('pointerup',260,760); assert.equal(d.ball.charges,charges,'возврат к началу отменяет жест');
-  g.touch('pointerdown',260,760); g.touch('pointermove',300,735);
-  g.hide(); g.show(); g.touch('pointerup',300,735); g.tap(240,320);
-  assert.equal(d.ball.charges,charges,'пауза отменяет прицел');
-  g.touch('pointerdown',260,760); g.touch('pointermove',300,735);
-  g.touch('pointerup',100,700,2); assert.equal(d.ball.charges,charges,'второй палец не запускает прыжок');
-  const expected=d.aimJump(d.ball.x,d.ball.y,d.ball.r,d.ball.x+160,d.ball.y+d.ball.r-195);
-  g.touch('pointerup',300,735);
-  assert.deepEqual([d.ball.vx,d.ball.vy,d.ball.charges],[expected.vx,expected.vy,charges-1]);
-  g.touch('pointerdown',110,760); g.touch('pointerup',85,750);
-  assert.ok(d.ball.vx<0 && d.ball.charges===charges-2,'смена направления в воздухе левой рукой');
   d.restartTower();
-  const plate=d.platforms.find(p=>p.id===d.tower.path[1]);
-  const direction=plate.x<d.ball.x?'ArrowLeft':'ArrowRight';
-  const aimFrames=Math.round((Math.abs(plate.x-d.ball.x)-10)/(350*.016));
-  g.key(direction);
-  for(let i=0;i<aimFrames;i++) g.step();
-  g.keyUp(direction);
-  const riseDelta=d.ball.y+d.ball.r-plate.y-120;
-  for(let i=0;i<Math.round(Math.abs(riseDelta)/10);i++) {
-    const height=riseDelta>0?'ArrowUp':'ArrowDown'; g.key(height); g.keyUp(height);
+  finger('pointerdown',185); finger('pointermove',215);
+  g.hide(); g.show(); finger('pointerup',215); g.tap(240,320);
+  const x=b.x; frames(3); assert.deepEqual([b.x,b.charges],[x,charges-1]);
+
+  // Попадаем на настоящую соседнюю тарелку по положению самой Тефы.
+  for (const controls of ['touch','keyboard']) {
+    d.restartTower();
+    const plate=d.platforms.find(p=>p.id===d.tower.path[1]);
+    const dir=Math.sign(plate.x-b.x), key=dir<0?'ArrowLeft':'ArrowRight';
+    if (controls==='touch') {
+      finger('pointerdown',185); finger('pointermove',185+dir*30);
+    } else {
+      const start=b.x;
+      g.key(key); frames(3);
+      assert.ok(dir*(b.x-start)>0 && b.onPlatform!==null && b.charges===charges);
+      g.key('Space');
+    }
+    const needsBoost=d.ball.y+d.ball.r-plate.y >= 2*d.ROW_H;
+    let braking=false, boosted=false;
+    for(let i=0;i<110 && b.onPlatform!==plate.id;i++) {
+      if (!braking && dir*(plate.x-b.x)<22) {
+        if (controls==='touch') finger('pointermove',185); else g.keyUp(key);
+        braking=true;
+      }
+      if (needsBoost && !boosted && b.vy>-160) {
+        if (controls==='touch') {
+          finger('pointerup',185); finger('pointerdown',185);
+          if (!braking) finger('pointermove',185+dir*30);
+        } else { g.keyUp('Space'); g.key('Space'); }
+        boosted=true;
+      }
+      g.step();
+    }
+    assert.equal(b.onPlatform,plate.id,controls+' lands on the chosen plate');
+    assert.equal(b.charges,charges);
+    frames(3); assert.equal(b.onPlatform,plate.id, 'посадка не запускает прыжок сама');
+    if (controls==='touch') finger('pointerup',185); else g.keyUp('Space');
   }
-  assert.equal(d.ball.charges,d.chargesMax());
-  g.key('Space');
-  for(let i=0;i<80 && d.ball.onPlatform!==plate.id;i++) g.step();
-  assert.equal(d.ball.onPlatform,plate.id,'клавиатурой можно прицелиться и попасть на выбранную тарелку');
+  // Максимальный разрыв генератора преодолевается и при 30 кадрах в секунду.
+  d.restartTower();
+  const floorY=b.y+b.r;
+  finger('pointerdown',185);
+  for(let i=0;i<30 && b.vy<-60;i++) d.update(.033);
+  finger('pointerup',185); finger('pointerdown',185);
+  while (b.vy<0) d.update(.033);
+  assert.ok(floorY-b.y-b.r>d.PATH_MAX_ROWS*d.ROW_H, 'двух прыжков хватает на четыре ряда');
+  assert.equal(b.charges,charges-2);
   console.log('test_jump ok');
 })().catch(e => { console.error(e); process.exit(1); });

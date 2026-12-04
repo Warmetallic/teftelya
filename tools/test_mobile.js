@@ -99,17 +99,19 @@ async function testPhone(name,url,bot,language) {
       const plate=await page.evaluate(()=>{
         const {tower,platforms,ball}=__dbg;
         const p=platforms.find(p=>p.id===tower.path[1]);
-        return {id:p.id,dx:p.x-ball.x,rise:ball.y+ball.r-p.y};
+        return {id:p.id,x:p.x,dir:Math.sign(p.x-ball.x)};
       });
+      const move=x=>finger.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x,y:pad.y}]});
       await finger.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[point]});
-      await finger.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{
-        x:pad.x+plate.dx/4*pad.scale,y:pad.y+(120-plate.rise)/3*pad.scale
-      }]});
-      assert.equal(await page.evaluate(()=>__dbg.ball.charges),await page.evaluate(()=>__dbg.chargesMax()));
-      if (language==='ru') await screenshot('thumb_aim');
+      assert.ok(await page.evaluate(()=>__dbg.ball.onPlatform===null && __dbg.ball.charges===__dbg.chargesMax()-1));
+      await move(pad.x+plate.dir*30);
+      await page.waitForFunction(p=>p.dir*(p.x-__dbg.ball.x)<23,plate,{timeout:3500,polling:'raf'});
+      await move(pad.x);
+      if (language==='ru') await screenshot('touch_jump');
+      await page.waitForFunction(id=>__dbg.ball.onPlatform===id,plate.id,{timeout:3500});
+      assert.ok(await page.evaluate(()=>__dbg.ball.charges===__dbg.chargesMax()));
       await finger.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
       await finger.detach();
-      await page.waitForFunction(id=>__dbg.ball.onPlatform===id,plate.id,{timeout:3500});
       await page.touchscreen.tap(pad.x,pad.y);
     } else {
       await page.touchscreen.tap(pad.x,pad.y);

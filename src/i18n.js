@@ -140,8 +140,8 @@ const STR = {
     'mod.fragile': 'Хрупко',
 
     title: 'Тефтеля', tower: 'Башня', play: 'Играть', 'theme.kitchen': 'Кухня', 'theme.fridge': 'Холодильник', 'theme.oven': 'Духовка', 'theme.cellar': 'Погреб', 'theme.feast': 'Пиршественный зал', roof: 'Крыша',
-    thumbZone:'Веди и отпусти', thumbHint:'Веди пальцем внизу в сторону прыжка и отпусти.',
-    hint1: 'Клик — прыжок. Стрелки — прицел, пробел — прыжок.', hint2: 'Еда заряжает силу. Полная шкала — жми на молнию внизу.', hint3: 'Сковородка жжёт, мухи кусают, масло льют сверху.',
+    thumbHint:'Коснись для прыжка. Веди палец влево или вправо.',
+    hint1: '← → или A/D — движение. Пробел — прыжок.', hint2: 'Еда заряжает силу. Полная шкала — жми на молнию внизу.', hint3: 'Сковородка жжёт, мухи кусают, масло льют сверху.',
     fell: 'Шлёп!', runCoins: 'Собрано за забег', total: 'Всего',
     continueAd: 'Продолжить', doubleAd: 'Монеты ×2', forAd: 'за рекламу', fromCp: 'С чекпоинта', restart: 'Заново', next: 'Следующая башня',
     paused: 'Пауза', tapToContinue: 'Тапни, чтобы продолжить', adStub: 'Реклама (заглушка)', loading: 'Загрузка…',
@@ -288,8 +288,8 @@ const STR = {
     'mod.fragile': 'Fragile',
 
     title: 'Meatball', tower: 'Tower', play: 'Play', 'theme.kitchen': 'Kitchen', 'theme.fridge': 'Fridge', 'theme.oven': 'Oven', 'theme.cellar': 'Cellar', 'theme.feast': 'Banquet hall', roof: 'Roof',
-    thumbZone:'Drag and release', thumbHint:'Drag near the bottom to aim. Release to jump.',
-    hint1: 'Click to jump, or aim with the arrows and press Space.', hint2: 'Food charges your power. Full bar — hit the bolt below.', hint3: 'Pans burn, flies bite, oil pours from above.',
+    thumbHint:'Touch to jump. Slide left or right to steer.',
+    hint1: 'Move with ← → or A/D. Press Space to jump.', hint2: 'Food charges your power. Full bar — hit the bolt below.', hint3: 'Pans burn, flies bite, oil pours from above.',
     fell: 'Splat!', runCoins: 'Coins this run', total: 'Total',
     continueAd: 'Continue', doubleAd: 'Coins ×2', forAd: 'watch ad', fromCp: 'From checkpoint', restart: 'Restart', next: 'Next tower',
     paused: 'Paused', tapToContinue: 'Tap to continue', adStub: 'Ad (stub)', loading: 'Loading…',
@@ -436,8 +436,8 @@ const STR = {
     'mod.fragile': 'Kırılgan',
 
     title: 'Köfte', tower: 'Kule', play: 'Oyna', 'theme.kitchen': 'Mutfak', 'theme.fridge': 'Buzdolabı', 'theme.oven': 'Fırın', 'theme.cellar': 'Kiler', 'theme.feast': 'Ziyafet salonu', roof: 'Çatı',
-    thumbZone:'Sürükle ve bırak', thumbHint:'Altta parmağını kaydırarak nişan al, zıplamak için bırak.',
-    hint1: 'Tıkla ve zıpla veya oklarla nişan alıp boşluk tuşuna bas.', hint2: 'Yemek gücü doldurur. Çubuk dolunca aşağıdaki şimşeğe dokun.', hint3: 'Tava yakar, sinek ısırır, yukarıdan yağ dökülür.',
+    thumbHint:'Zıplamak için dokun. Parmağını sağa sola kaydır.',
+    hint1: '← → veya A/D ile hareket et. Boşlukla zıpla.', hint2: 'Yemek gücü doldurur. Çubuk dolunca aşağıdaki şimşeğe dokun.', hint3: 'Tava yakar, sinek ısırır, yukarıdan yağ dökülür.',
     fell: 'Pat!', runCoins: 'Bu turda toplanan', total: 'Toplam',
     continueAd: 'Devam et', doubleAd: 'Para ×2', forAd: 'reklam izle', fromCp: 'Kontrol noktasından', restart: 'Baştan', next: 'Sonraki kule',
     paused: 'Duraklatıldı', tapToContinue: 'Devam etmek için dokun', adStub: 'Reklam (taslak)', loading: 'Yükleniyor…',

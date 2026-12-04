@@ -40,7 +40,7 @@ async function boot() {
 // Вкладка, окно и площадка снимают только собственную причину паузы.
 const pauseReasons = new Set();
 function pauseGame(reason = 'sdk') {
-  clearAim();
+  clearMovement();
   if (adBusy && reason === 'hidden') tabHiddenDuringAd = true;
   pauseReasons.add(reason);
   if (paused) return;
@@ -104,6 +104,9 @@ async function tryDouble() {
   });
 }
 // --- ввод ---
+function isPauseTap(x,y) {
+  return Math.abs(x-PAUSE_BTN.x)<=PAUSE_BTN.radius && Math.abs(y-PAUSE_BTN.y)<=PAUSE_BTN.radius;
+}
 function isBoltTap(x,y) {
   return powerReady() && Math.hypot(x-BZ_BTN.x,y-BZ_BTN.y)<=BZ_BTN.r+BZ_TAP;
 }
@@ -123,11 +126,10 @@ function onTap(x, y) {
   }
   if (state === 'play') { // тап по кнопке берсерка (видна при полной шкале) — суперсила, иначе прыжок в точку (тап по боковой зоне = у края поля)
     if (!ball.alive) return;
-    if (Math.abs(x-PAUSE_BTN.x)<=PAUSE_BTN.radius && Math.abs(y-PAUSE_BTN.y)<=PAUSE_BTN.radius) {
-      clearAim(); awaitTap=true; muteAudio(); YG.gameplayStop(); return;
+    if (isPauseTap(x,y)) {
+      clearMovement(); awaitTap=true; muteAudio(); YG.gameplayStop(); return;
     }
     if (isBoltTap(x,y)) { tryActivatePower(); return; }
-    clearAim();
     jumpTo(clamp(x, 0, W), y + camY); return;
   }
   if ((state === 'dead' || state === 'finish') && tGame < 0.6) return;
@@ -176,18 +178,29 @@ function inJournal(x,y) {
 }
 cv.addEventListener('pointerdown', e => {
   e.preventDefault(); const [x,y]=toGame(e);
-  if (thumb || startThumb(e,x,y)) return;
+  if (e.pointerType === 'touch' && state === 'play' && booted && !paused && !awaitTap && !adBusy && ball.alive) {
+    if (isPauseTap(x,y) || isBoltTap(x,y)) { onTap(x,y); return; }
+    if (steeringTouch || e.isPrimary === false) return;
+    steeringTouch = { id:e.pointerId, origin:e.clientX };
+    touchAxis = 0;
+    cv.setPointerCapture?.(e.pointerId);
+    startControlledJump(e.pointerId);
+    return;
+  }
   if(inJournal(x,y) && !hitButton(x,y)) {journalTouch={id:e.pointerId,y};cv.setPointerCapture?.(e.pointerId);return;}
   onTap(x,y);
 });
 cv.addEventListener('pointermove',e=>{
-  if (thumb && thumb.id===e.pointerId) { moveThumb(...toGame(e)); return; }
+  if (steeringTouch && steeringTouch.id===e.pointerId) { moveFinger(e.clientX); return; }
   if(!journalTouch || journalTouch.id!==e.pointerId) return;
   const [,y]=toGame(e), rows=Math.trunc((journalTouch.y-y)/29);
   if(rows) {scrollJournal(rows);journalTouch.y-=rows*29;}
 });
 for(const end of ['pointerup','pointercancel','lostpointercapture']) cv.addEventListener(end,e=>{
-  finishThumb(e);
+  if (steeringTouch && steeringTouch.id === e.pointerId) {
+    releaseJump(e.pointerId);
+    steeringTouch = null; touchAxis = 0;
+  }
   if (journalTouch?.id===e.pointerId) journalTouch=null;
 });
 cv.addEventListener('wheel',e=>{
@@ -196,7 +209,7 @@ cv.addEventListener('wheel',e=>{
 },{passive:false});
 cv.addEventListener('contextmenu', e => e.preventDefault());
 window.addEventListener('keydown', e => {
-  const direction=AIM_KEYS[e.code], jump=e.code==='Space' || e.code==='Enter', act=e.code==='KeyE';
+  const direction=MOVE_KEYS[e.code], jump=JUMP_KEYS.has(e.code), act=e.code==='KeyE';
   const pauseKey=e.code==='Escape' || e.code==='KeyP';
   if (!direction && !jump && !act && !pauseKey) return;
   e.preventDefault();
@@ -210,13 +223,16 @@ window.addEventListener('keydown', e => {
   if (state === 'play') {
     if (!ball.alive) return;
     if (act) tryActivatePower();
-    else if (direction) pressAimKey(e.code);
-    else if (jump) { audio(); shootAim(keyboardAim || {dx:0,rise:NEUTRAL_RISE}); }
+    else if (direction) { directMovement = true; heldMoveKeys.add(e.code); }
+    else if (jump) startControlledJump(e.code);
     return;
   }
-  if (jump || direction?.[1]===1) { const id = state === 'title' ? 'play' : state === 'dead' ? (run.cp > 0 ? 'cp' : 'restart') : 'next'; const b = buttons.find(b => b.id === id); if (b) onTap(b.x, b.y); }
+  if (jump) { const id = state === 'title' ? 'play' : state === 'dead' ? (run.cp > 0 ? 'cp' : 'restart') : 'next'; const b = buttons.find(b => b.id === id); if (b) onTap(b.x, b.y); }
 });
-window.addEventListener('keyup', e=>heldAimKeys.delete(e.code));
+window.addEventListener('keyup', e=>{
+  heldMoveKeys.delete(e.code);
+  if (JUMP_KEYS.has(e.code)) releaseJump(e.code);
+});
 // --- кадр ---
 function draw() {
   beginField();
@@ -224,7 +240,7 @@ function draw() {
   ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip(); ctx.translate(shakeX, shakeY);
   drawWorld();
   ctx.restore();
-  if (state === 'play') { drawHUD(); if (!paused && !awaitTap) drawAimControls(); }
+  if (state === 'play') drawHUD();
   if (state === 'title') titleScreen();
   if (state === 'wardrobe') wardrobeScreen();
   if (state === 'shop') shopScreen();
@@ -237,7 +253,7 @@ let last = performance.now();
 function frame(now) {
   const dt = Math.min(0.033, Math.max(0, (now - last) / 1000)); last = now;
   if (booted) {
-    if (!paused && !awaitTap && !adBusy && !runInMenu) { advanceAim(dt); update(dt); sessionT += dt; }
+    if (!paused && !awaitTap && !adBusy && !runInMenu) { update(dt); sessionT += dt; }
     draw();
   } else loadingScreen();
   requestAnimationFrame(frame);

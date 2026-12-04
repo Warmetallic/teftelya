@@ -42,6 +42,7 @@ function heal(n) {
 function newRun() { return { shield: false, parsleyTime: 0, time: 0, runCoins: 0, bankedCoins: 0, spiceUnits: save.spiceUnits, deaths: 0, usedContinue: 0, usedDouble: false, foodEaten: 0, foodTotal: 0, cp: 0, lastLandId: 0, visited: new Set(), campT: 0, flyCd: 0, lastFlyMeal: 0, invuln: 0, reason: '', rating: null, bonus: 0, progress: 0, finished: false, bannerT: 0 }; }
 function cpPlatform(k) { return tower.platforms.find(p => k ? p.cp === k : p.start) || tower.platforms[0]; }
 function placeAt(p) { // появление — не посадка: миска не липнет, полка не тащит (спека v2.2a §6.1, §6.3)
+  clearMovement();
   ball.tape = null;
   ball.x = p.x; ball.y = p.y - ball.r; ball.vx = 0; ball.vy = 0; ball.onPlatform = p.id; ball.charges = chargesMax(); ball.stuck = false; ball.slide = 0;
   ball.sq = 0; ball.sqv = 0; ball.tilt = 0; ball.tiltv = 0; ball.mouth = 0; ball.face = 0; ball.hot = 0; ball.alive = true;
@@ -63,6 +64,11 @@ function startTower(N, fromCp = 0) {
 }
 // прыжок к точке мира (tx, ty); false — нет зарядов или не в игре
 function jumpTo(tx, ty) {
+  clearMovement();
+  const velocity = aimJump(ball.x, ball.y, ball.r, clamp(tx,0,W), ty);
+  return launchJump(velocity.vx,velocity.vy);
+}
+function launchJump(vx,vy) {
   if (!ball.alive || state !== 'play') return false;
   if (ball.tape) {
     ball.tape.gone = true; ball.tape = null;
@@ -70,15 +76,15 @@ function jumpTo(tx, ty) {
   }
   if (ball.charges <= 0) { pulse(-60); tone(160, 90, 0.12, 'sine', 0.12); return false; }
   if (ball.stuck && ball.onPlatform !== null) { // миска: первый тап отлепляет и тратит заряд, прыжка нет (спека v2.2a §6.3)
-    ball.stuck = false; ball.charges--; squash(-120); jolt(tx, ball.y, 120); tone(220, 330, 0.1, 'triangle', 0.12); return true;
+    ball.stuck = false; ball.charges--; squash(-120); jolt(ball.x+vx, ball.y, 120); tone(220, 330, 0.1, 'triangle', 0.12); return true;
   }
-  const a = aimJump(ball.x, ball.y, ball.r, clamp(tx, 0, W), ty);
-  ball.charges--; ball.vx = a.vx; ball.vy = a.vy; ball.onPlatform = null; run.campT = 0;
+  ball.charges--; ball.vx = vx; ball.vy = vy; ball.onPlatform = null; run.campT = 0;
   squash(-220); crumbs(ball.x, ball.y + ball.r * 0.8); sfx.jump(ball.mass); ball.blink = 0.08;
   return true;
 }
 // подброс тостером или лопаткой (спека v2.2a §6.2, §6.4): вертикально на LAUNCH_H, заряды полные — дальше игрок подруливает
 function launchUp() {
+  jumpOwner = null;
   ball.onPlatform = null; ball.vy = -Math.sqrt(2 * GRAV * LAUNCH_H); ball.vx = 0; ball.slide = 0; ball.charges = chargesMax();
   squash(-260); sfx.jump(ball.mass); run.campT = 0;
 }
@@ -121,6 +127,7 @@ function damage(n, reason, fx, fy) {
     return false;
   }
   ball.tape = null;
+  jumpOwner = null;
   ball.mass -= n; powerHit(); run.invuln = INVULN_HIT;
   loseMeat(fx, fy, n * 2); jolt(fx, fy, 260); camShake = 10; sfx.hit();
   ball.vy = Math.min(ball.vy, -260); ball.vx = (ball.x < fx ? -1 : 1) * 200; ball.onPlatform = null;
@@ -134,6 +141,7 @@ function bank() {
 }
 function die(reason) {
   if (!ball.alive || god) return;
+  clearMovement();
   ball.alive = false; state = 'dead'; run.reason = reason; run.deaths++; tGame = 0; endBerserk();
   sfx.die(); camShake = 16; burst(ball.x, ball.y, '#b9542f', 40, 380, 0.9, 6);
   bank(); persist(); YG.gameplayStop();
@@ -162,6 +170,7 @@ function ratingFor(r, tp) {
 function bonusCoins(N, letter, bonusPct = 0) { return Math.round(20 * N * BONUS_MULT[letter] * (1 + bonusPct / 100)) * (isExamTower(N) ? 3 : 1); }
 function finishTower() {
   if (run.finished) return;
+  clearMovement();
   const N = tower.tp.N, rt = ratingFor(run, tower.tp);
   run.rating = rt; run.bonus = bonusCoins(N, rt.letter, tower.tp.bonusPct); run.runCoins += run.bonus; run.finished = true; bank();
   const prev = save.log[N], t = Math.round(run.time * 10) / 10;
@@ -177,6 +186,7 @@ function finishTower() {
 }
 function reachCheckpoint(p) { run.cp = p.cp; save.cp = p.cp; heal(massMax()); delayPours(4); persist(); popText(p.x, p.y - 40, T('checkpoint', p.cp), '#8ff0a4', true); sfx.buy(); }
 function onLand(p, vy) {
+  jumpOwner = null;
   ball.charges = chargesMax();
   if (vy > 80) { squash(Math.min(vy, 900) * 0.5); crumbs(ball.x, ball.y + ball.r); }
   run.lastLandId = p.id;
@@ -191,6 +201,7 @@ function updateRun(dt) {
     if (!run.parsleyTime) ball.charges = Math.min(ball.charges, chargesMax());
   }
   const prevBottom = ball.y + ball.r, wasOn = ball.onPlatform;
+  movePlayer(dt);
   if (ball.onPlatform === null && !ball.tape) { ball.vy += GRAV * dt; ball.x += ball.vx * dt; ball.y += ball.vy * dt; }
   if (ball.x < ball.r || ball.x > W-ball.r) {
     const side=ball.x<ball.r ? 1 : -1;
