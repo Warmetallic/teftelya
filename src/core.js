@@ -6,12 +6,23 @@ const W = 480, H = 854;                        // логическое поле
 const cv = document.getElementById('c');
 const ctx = cv.getContext('2d');
 const view = { scale: 1, offX: 0, offY: 0, winW: W, winH: H, dpr: 1 };
+// Экранные меню верстаются на 480×854. Башня в коротком портретном окне
+// использует его полную ширину и отдельную высоту камеры.
+const worldView = {scale:1, offX:0, offY:0, height:H};
+let onWorldResize;
 function resize() {
   const dpr = window.devicePixelRatio || 1;
   const winW = Math.max(1, window.innerWidth | 0), winH = Math.max(1, window.innerHeight | 0);
   const s = Math.min(winW / W, winH / H);
   view.scale = s; view.dpr = dpr; view.winW = winW; view.winH = winH;
   view.offX = (winW - W * s) / 2; view.offY = (winH - H * s) / 2;
+  const previous = worldView.height;
+  const compact = winW <= winH && winH / winW < H / W;
+  worldView.scale = compact ? winW/W : s;
+  worldView.offX = compact ? 0 : view.offX;
+  worldView.offY = compact ? 0 : view.offY;
+  worldView.height = compact ? winH/worldView.scale : H;
+  if (worldView.height !== previous) onWorldResize?.(previous,worldView.height);
   cv.width = Math.round(winW * dpr); cv.height = Math.round(winH * dpr);
   cv.style.width = winW + 'px'; cv.style.height = winH + 'px';
 }
@@ -22,19 +33,18 @@ const rnd = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const lerp = (a, b, t) => a + (b - a) * t;
 // событие указателя → координаты поля (могут выходить за 0..W, если тап по боковой зоне)
-function toGame(e) {
+function toGame(e, layout=view) {
   const rect = cv.getBoundingClientRect();
   const t = e.touches ? e.touches[0] : e;
-  return [(t.clientX - rect.left - view.offX) / view.scale, (t.clientY - rect.top - view.offY) / view.scale];
+  return [(t.clientX-rect.left-layout.offX)/layout.scale, (t.clientY-rect.top-layout.offY)/layout.scale];
 }
-// трансформация «координаты поля → пиксели холста»; вызывать в начале кадра
-function beginField() {
-  const k = view.scale * view.dpr;
-  ctx.setTransform(k, 0, 0, k, view.offX * view.dpr, view.offY * view.dpr);
+function beginField(layout=view) {
+  const k = layout.scale * view.dpr;
+  ctx.setTransform(k,0,0,k,layout.offX*view.dpr,layout.offY*view.dpr);
 }
-// границы всего холста в координатах поля
-function fieldBounds() {
-  return { x0: (0 - view.offX) / view.scale, x1: W + view.offX / view.scale, y0: (0 - view.offY) / view.scale, y1: H + view.offY / view.scale };
+function fieldBounds(layout=view) {
+  return {x0:(0-layout.offX)/layout.scale, x1:(view.winW-layout.offX)/layout.scale,
+    y0:(0-layout.offY)/layout.scale, y1:(view.winH-layout.offY)/layout.scale};
 }
 // скруглённый прямоугольник в текущий путь (кнопки, полосы HUD)
 function rrect(x, y, w, h, r) {
@@ -47,4 +57,4 @@ function rrect(x, y, w, h, r) {
 const DBG = window.__dbg = {};
 // expose: копирует и обычные значения, и геттеры/сеттеры (Object.assign вызвал бы геттер один раз и сохранил снимок)
 function expose(o) { Object.defineProperties(DBG, Object.getOwnPropertyDescriptors(o)); }
-expose({ view, toGame, fieldBounds, resize });
+expose({ view, worldView, toGame, fieldBounds, resize });

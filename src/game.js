@@ -19,6 +19,9 @@ let roofP = null;               // крыша текущей башни: её л
 // демпфер (SmoothDamp, smooth — время, с): разгон и торможение плавные, скорость без скачков. Ползунки: ?camdbg (main.js)
 const CAM = { anchor: 0.6, win: 0.12, smooth: 0.3 };
 let camV = 0, camGoal = 0; // скорость камеры и цель, к которой она едет (цель только поднимается)
+function standingLookAhead(height=worldView.height) {
+  return Math.min(H*CAM.anchor,height*.76);
+}
 function camReset() { camGoal = camY; camV = 0; }
 function camDamp(dt) { // критически задемпфированная пружина (как Mathf.SmoothDamp), без перелёта цели
   const w = 2 / Math.max(0.01, CAM.smooth), x = w * dt, e = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x);
@@ -32,6 +35,16 @@ let run = null;                 // состояние забега, см. newRun
 let god = false;                // тесты (smoke): без урона и смерти от падения
 function massMax() { return MASS_BASE + ((save.up && save.up.meat) || 0); }
 function chargesMax() { return 3 + ((save.up && save.up.charge) || 0) + (run?.parsleyTime > 0 ? 1 : 0); }
+// При смене высоты iframe сохраняем место Тефы в кадре и запас до опасной полосы.
+onWorldResize = (before,after) => {
+  if (!tower) return;
+  const feet = ball.y+ball.r-camY;
+  const clearance = Math.min(before-feet,BAND_H+12);
+  const shift = Math.min(ball.y-ball.r-camY,
+    Math.max(standingLookAhead(before)-standingLookAhead(after),feet+clearance-after));
+  camY += shift;
+  camGoal += shift;
+};
 // лечение (спека v2.1.1 §5): чекпоинт, «Продолжить» и съеденная в берсерке муха или капля масла; еда не лечит
 function heal(n) {
   const m0 = ball.mass; ball.mass = Math.min(massMax(), ball.mass + n);
@@ -49,7 +62,7 @@ function placeAt(p) { // появление — не посадка: миска 
   run.lastLandId = p.id; run.visited.add(p.id); run.campT = 0; run.invuln = 0;
 }
 // появление после смерти или спасения god-режима: камера к Тефе — платформа, ушедшая под полосу, иначе убьёт снова (финальное ревью v2.2a)
-function respawnAt(p) { placeAt(p); camY = ball.y - H * CAM.anchor; camReset(); }
+function respawnAt(p) { placeAt(p); camY = ball.y - standingLookAhead(); camReset(); }
 // башня N с нуля; fromCp > 0 — старт с чекпоинта сохранения (новая сессия: считается одной смертью)
 function startTower(N, fromCp = 0) {
   tower = buildTower(N, N <= save.legacyThrough ? 0 : save.worldSeed);
@@ -60,7 +73,7 @@ function startTower(N, fromCp = 0) {
   ball.mass = massMax(); ball.r = radiusFor(ball.mass);
   run.cp = fromCp; if (fromCp) run.deaths = 1;
   placeAt(cpPlatform(fromCp));
-  camY = ball.y - H * CAM.anchor; camReset(); tGame = 0; camShake = 0;
+  camY = ball.y - standingLookAhead(); camReset(); tGame = 0; camShake = 0;
 }
 // прыжок к точке мира (tx, ty); false — нет зарядов или не в игре
 function jumpTo(tx, ty) {
@@ -255,11 +268,11 @@ function updateRun(dt) {
   }
   const pe = updatePower(dt); if (pe) onPower(pe);
   const apex = ball.onPlatform === null && ball.vy < 0 ? ball.y - ball.vy * ball.vy / (2 * GRAV) : ball.y; // вершина текущего полёта
-  if (ball.onPlatform !== null) camGoal = Math.min(camGoal, ball.y - H * CAM.anchor);
-  camGoal = Math.min(camGoal, apex - ball.r - H * CAM.win); camDamp(dt);
+  if (ball.onPlatform !== null) camGoal = Math.min(camGoal, ball.y - standingLookAhead());
+  camGoal = Math.min(camGoal, apex - ball.r - worldView.height * CAM.win); camDamp(dt);
   if (ball.y - ball.r < camY) { camY = ball.y - ball.r; camV = Math.min(camV, ball.vy); } // страховка: Тефа не уходит за верх
   run.progress = Math.max(run.progress, clamp(-ball.y / tp.height, 0, 1));
-  if (ball.y + ball.r > camY + H - BAND_H + BAND_SINK) { if (god) respawnAt(platformById(tower.platforms, run.lastLandId) || cpPlatform(run.cp)); else { die('fall'); return; } }
+  if (ball.y + ball.r > camY + worldView.height - BAND_H + BAND_SINK) { if (god) respawnAt(platformById(tower.platforms, run.lastLandId) || cpPlatform(run.cp)); else { die('fall'); return; } }
   run.invuln = Math.max(0, run.invuln - dt);
   ball.mouth = Math.max(0, ball.mouth - dt * 3);
   ball.face = lerp(ball.face, clamp(ball.vx / 300, -1, 1), 1 - Math.pow(0.02, dt));

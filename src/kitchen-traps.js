@@ -57,7 +57,7 @@ function tickKitchenTrap(h,dt,env) {
   const cycle=KITCHEN_CYCLE[h.type];
   if (h.phase==='idle') {
     const y=h.y-env.camY;
-    if (ball.onPlatform===null || y<25 || y>H-BAND_H || Math.abs(ball.y-h.y)>340) return;
+    if (ball.onPlatform===null || y<25 || y>worldView.height-BAND_H || Math.abs(ball.y-h.y)>340) return;
     h.phase=cycle?'warn':'active'; h.time=0;
     if (cycle) tone(h.type==='roller'?205:340,h.type==='roller'?100:520,.19,'triangle',.07);
     return;

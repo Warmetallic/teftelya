@@ -37,4 +37,17 @@ const AC = class extends FakeAC { constructor() { super(); ac = this; } };
   assert.ok(Math.abs(y - 360 / s) < 1e-6);
   const b = d.fieldBounds(); assert.ok(b.x0 < -400 && b.x1 > 880, 'бока видны в координатах поля');
 }
+{ // Окно Яндекса над баннером: башня отражает всю ширину, меню вмещается по высоте.
+  const g=require('./_env')(ctx,{width:390,height:548}), d=g.dbg(), w=d.worldView;
+  assert.equal(w.scale*480,390); assert.equal(w.offX,0); assert.equal(w.offY,0);
+  assert.equal(w.scale*w.height,548);
+  assert.deepEqual(d.toGame({clientX:0,clientY:548},w),[0,w.height]);
+  assert.ok(d.view.offX>0);
+  d.startTower(1); d.state='play';
+  innerHeight=760; d.resize(); assert.equal(w.height,854);
+  d.ball.onPlatform=null;d.ball.vy=30;
+  d.ball.y=d.camY+w.height-d.BAND_H-d.ball.r-10;
+  innerHeight=548;d.resize();d.update(.016);
+  assert.ok(d.ball.alive && d.ball.y+d.ball.r<d.camY+w.height-d.BAND_H);
+}
 console.log('test_core ok');

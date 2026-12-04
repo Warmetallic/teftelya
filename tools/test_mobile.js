@@ -89,9 +89,12 @@ async function testPhone(name,url,bot,language) {
     await label('play',play);
     assert.equal(await page.evaluate(()=>__dbg.soundEnabled),false);
     await tapButton('play');
+    const compact={width:device.viewport.width,height:Math.round(device.viewport.width*1.41)};
+    await page.setViewportSize(compact);
+    await page.waitForFunction(()=>__dbg.worldView.offX===0 && __dbg.worldView.scale*480===innerWidth && __dbg.view.winH===innerHeight);
     const pad=await page.evaluate(()=>{
-      const {view}=__dbg;
-      return {x:view.offX+190*view.scale,y:view.offY+760*view.scale,scale:view.scale};
+      const w=__dbg.worldView;
+      return {x:w.offX+190*w.scale,y:w.offY+(w.height-70)*w.scale};
     });
     if (name==='android') {
       const finger=await context.newCDPSession(page);
@@ -132,6 +135,13 @@ async function testPhone(name,url,bot,language) {
     await tapButton('pauseMenu');
     await label('shop',shop);
     await tapButton('shop');
+    const beforePreview = await wallet();
+    await tapButton('shopLooks');
+    await tapButton('offer_exam_5');
+    await page.waitForFunction(()=>__dbg.buttons.some(b=>b.id==='offer_bow'));
+    assert.equal(await page.evaluate(()=>__dbg.buttons.some(b=>b.id==='buy' || b.id==='equipShop')),false);
+    assert.equal(await wallet(),beforePreview);
+    if (name==='iphone' && language==='ru') await screenshot('cosmetics_shelf');
     await tapButton('backTitle');
     await label('play',resume);
     await tapButton('play');
@@ -139,7 +149,7 @@ async function testPhone(name,url,bot,language) {
     await page.addScriptTag({content:'{const module={exports:{}};'+bot+'\nwindow.mobileBot=module.exports;}'});
     for(let n=startTower;n<=(name==='android'?1:5);n++) {
       if(n===5) {
-        const pause=await page.evaluate(()=>{const {view}=__dbg;return [innerWidth/2,view.offY+33*view.scale];});
+        const pause=await page.evaluate(()=>{const w=__dbg.worldView;return [innerWidth/2,w.offY+33*w.scale];});
         await page.touchscreen.tap(...pause);
         await page.waitForFunction(()=>__dbg.awaitTap);
         await screenshot('exam_pause');
@@ -162,6 +172,13 @@ async function testPhone(name,url,bot,language) {
         assert.equal(await wallet(),bought+prize);
         await page.waitForFunction(()=>!__dbg.buttons.some(b=>b.id==='double'));
       }
+      if(n===5) {
+        const beforePurchase=await wallet();
+        await tapButton('shop'); await tapButton('shopLooks'); await tapButton('offer_glasses');
+        await tapButton('buy'); await tapButton('equipShop');
+        assert.equal(await wallet(),beforePurchase-220);
+        await tapButton('backFinish');
+      }
       if(n<5) await tapButton('next');
     }
     if(name==='android') {
@@ -178,6 +195,7 @@ async function testPhone(name,url,bot,language) {
     await ready();
     assert.equal(await wallet(),balance);
     assert.equal(await page.evaluate(()=>__dbg.tower.tp.N),name==='android'?2:6);
+    if (name==='iphone') assert.equal(await page.evaluate(()=>__dbg.save.skin),'glasses');
     assert.deepEqual(errors,[]);
     console.log(name,language,engine.name(),browser.version(),device.viewport,
       'first/reload '+first+'/'+repeat+' ms, tower '+cloud.tower+', checkpoint '+cloud.cp+', coins '+(cloud.earned-cloud.spent));

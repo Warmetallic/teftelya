@@ -64,6 +64,7 @@ const finish = async (g, d) => { d.state = 'play'; d.run.foodEaten = Math.round(
   await shoot('title', 480, 854, async g => { g.step(); });
   await shoot('title_cp', 480, 854, async g => { g.step(); }, { store: { teft_save: JSON.stringify({ v: 4, earned: 0, spent: 0, up: {}, skins: [], skin: 'none', tower: 2, log: { 1: { r: 'A', t: 120 } }, cp: 1 }) } });
   await shoot('play', 480, 854, play);
+  await shoot('phone_full_width',390,548,play);
   await shoot('hazards', 480, 854, hazards, tower3);
   await shoot('berserk', 480, 854, berserk);
   await shoot('charged', 480, 854, charged);
@@ -157,6 +158,13 @@ const finish = async (g, d) => { d.state = 'play'; d.run.foodEaten = Math.round(
   await shoot('exam_missed',480,854,async(g,d)=>{
     d.state='play';d.run.time=90;d.run.foodEaten=Math.floor(d.run.foodTotal*.55);d.finishTower();steps(g,45);
   },towerN(5));
+  await shoot('cosmetics_shelf',390,664,(g,d)=>{
+    function tap(id) {
+      const b=d.buttons.find(row=>row.id===id);
+      g.tap(d.view.offX+b.x*d.view.scale,d.view.offY+b.y*d.view.scale); g.step();
+    }
+    g.step(); tap('shop'); tap('shopLooks'); tap('offer_exam_5');
+  }, tower2);
   await shoot('upgrade_shop',480,854,(g,d)=>{
     g.step();const b=d.buttons.find(row=>row.id==='shop');g.tap(b.x,b.y);g.step();
   },tower2);

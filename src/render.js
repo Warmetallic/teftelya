@@ -45,7 +45,7 @@ const BG_DRAW = {
   },
 };
 function drawBg() {
-  const b = fieldBounds();
+  const b = fieldBounds(worldView);
   const h = tower ? clamp(-camY / tower.tp.height, 0, 1) : 0, theme = tower ? tower.tp.theme : 'kitchen';
   const art = artBg(theme, b); // арт темы из картинок (спека v2.2c); нет картинок — старый фон темы
   if (!art) (BG_DRAW[theme] || BG_DRAW.kitchen)(b, h);
@@ -58,8 +58,8 @@ function drawBg() {
   }
   if (tower) { // отметки этажей у чекпоинтов и крыша
     ctx.fillStyle = 'rgba(255,255,255,0.14)'; ctx.font = '600 14px system-ui, sans-serif'; ctx.textAlign = 'left';
-    for (const p of tower.platforms) if (p.cp || p.roof) { const y = p.y - camY; if (y > -20 && y < H + 20) { ctx.fillText(p.roof ? T('roof') : T('floorMark', p.cp), 8, y - 22); ctx.fillRect(0, y - 16, W, 1); } }
-    if (b.y1 > H) { ctx.fillStyle = BAND_BOTTOM[tower.tp.theme] || BAND_BOTTOM.kitchen; ctx.fillRect(0, H, W, b.y1 - H); } // высокий экран: полоса продолжается до его низа
+    for (const p of tower.platforms) if (p.cp || p.roof) { const y = p.y - camY; if (y > -20 && y < worldView.height + 20) { ctx.fillText(p.roof ? T('roof') : T('floorMark', p.cp), 8, y - 22); ctx.fillRect(0, y - 16, W, 1); } }
+    if (b.y1 > worldView.height) { ctx.fillStyle = BAND_BOTTOM[tower.tp.theme] || BAND_BOTTOM.kitchen; ctx.fillRect(0, worldView.height, W, b.y1 - worldView.height); } // высокий экран: полоса продолжается до его низа
   }
 }
 // По контуру самого предмета читается освещённый верх и тёмный нижний край.
@@ -100,7 +100,7 @@ function drawServingPlate(p, y, cellar) {
   ctx.restore();
 }
 function drawPlatform(p) {
-  const y = p.y - camY; if (y < -40 || y > H + 40) return;
+  const y = p.y - camY; if (y < -40 || y > worldView.height + 40) return;
   if (p.type === 'plate') {
     const theme = tower?.tp.theme;
     if (theme === 'cellar' || theme === 'feast') {
@@ -192,7 +192,7 @@ function drawPlatform(p) {
   }
 }
 function drawHazard(h) {
-  if (h.gone) return; const y = h.y - camY; if (y < -320 || y > H + 320) return;
+  if (h.gone) return; const y = h.y - camY; if (y < -320 || y > worldView.height + 320) return;
   if (TRAP_DRAW[h.type]) {
     ctx.save(); ctx.translate(h.x, y); TRAP_DRAW[h.type](h); ctx.restore();
   } else if (h.type === 'knife') {
@@ -226,11 +226,11 @@ function drawPours() {
     const tilt = p.warnT > 0 ? (1 - clamp(p.warnT / POUR_WARN, 0, 1)) * 0.35 : 0.35; // черпак опрокидывается к столбу за время предупреждения
     if (p.warnT > 0) { // куда польётся — столб мягкого красного света от черпака, гаснет книзу и пульсирует (вариант A)
       const y0 = LADLE_Y + 10, k = 0.75 + 0.25 * Math.sin(tGame * 12) ** 2;
-      const beam = ctx.createLinearGradient(0, y0, 0, H);
+      const beam = ctx.createLinearGradient(0, y0, 0, worldView.height);
       beam.addColorStop(0, `rgba(255,90,54,${0.42 * k})`); beam.addColorStop(0.55, `rgba(255,90,54,${0.14 * k})`); beam.addColorStop(1, 'rgba(255,90,54,0)');
-      ctx.fillStyle = beam; ctx.fillRect(p.x - 16, y0, 32, H - y0);
-      const core = ctx.createLinearGradient(0, y0, 0, H); core.addColorStop(0, `rgba(255,215,170,${0.55 * k})`); core.addColorStop(0.5, 'rgba(255,215,170,0)');
-      ctx.fillStyle = core; ctx.fillRect(p.x - 3, y0, 6, H - y0);
+      ctx.fillStyle = beam; ctx.fillRect(p.x - 16, y0, 32, worldView.height - y0);
+      const core = ctx.createLinearGradient(0, y0, 0, worldView.height); core.addColorStop(0, `rgba(255,215,170,${0.55 * k})`); core.addColorStop(0.5, 'rgba(255,215,170,0)');
+      ctx.fillStyle = core; ctx.fillRect(p.x - 3, y0, 6, worldView.height - y0);
     }
     ctx.save(); ctx.translate(p.x, LADLE_Y); ctx.scale(p.x > W / 2 ? -1 : 1, 1); ctx.rotate(-tilt); // черпак над столбом, ручка к середине экрана и вверх: не залезает на счёт и край
     ctx.strokeStyle = '#8d8d95'; ctx.lineWidth = 7; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(16, -6); ctx.lineTo(56, -16); ctx.stroke();
@@ -267,7 +267,7 @@ function drawFly(f) {
   ctx.restore();
 }
 function drawItem(it) {
-  const x = it.x, y = it.y - camY; if (y < -40 || y > H + 40) return;
+  const x = it.x, y = it.y - camY; if (y < -40 || y > worldView.height + 40) return;
   const wob = Math.sin(tGame * 4 + it.seed) * 3;
   ctx.save(); ctx.translate(x, y + wob);
   if (it.kind === 'ketchup') { // ломтик помидора с семенами и хвостиком: не путается с красной каплей опасности (спека v2.1.1 §8)
@@ -335,7 +335,7 @@ function drawPowerMeter() {
   if (berserkLimit() > 1) { ctx.fillStyle = '#fff'; ctx.font = '700 14px system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.fillText('×' + (berserkLimit() - power.used), x + w + 8, y + 10); }
 }
 // кнопка берсерка (плейтест владельца v2.2a, вместо тапа по Тефе): внизу справа под большим пальцем, только при полной шкале
-const BZ_BTN = { x: W - 72, y: H - 130, r: 46 };
+const BZ_BTN = { x: W - 72, get y() { return worldView.height - 130; }, r: 46 };
 function drawBzBtn() {
   const s = 1 + 0.06 * Math.sin(tGame * 6), g = ctx.createRadialGradient(BZ_BTN.x - 12, BZ_BTN.y - 14, 4, BZ_BTN.x, BZ_BTN.y, BZ_BTN.r);
   g.addColorStop(0, '#fff3c4'); g.addColorStop(0.6, '#ffe08a'); g.addColorStop(1, '#e8b030');
@@ -355,10 +355,10 @@ function drawPauseControl() {
   ctx.restore();
 }
 function drawDesktopNotes() {
-  const margin=-fieldBounds().x0;
+  const margin=-fieldBounds(worldView).x0;
   if (margin < 248) return;
   const width=Math.min(margin-38,308), left=-margin/2, right=W+margin/2, tp=tower.tp;
-  const top=H*.45-78;
+  const top=worldView.height*.45-78;
   ctx.save();
   for (const x of [left,right]) {
     ctx.fillStyle='rgba(41,34,28,.92)';rrect(x-width/2,top,width,152,10);ctx.fill();
@@ -399,7 +399,7 @@ function drawHUD() { // жизни показывает сама Тефа; зд�
   drawDesktopNotes(); drawPowerMeter(); drawPickupStatus(); drawPauseControl(); if (powerReady()) drawBzBtn();
   ctx.textAlign = 'right'; ctx.font = '700 22px system-ui, sans-serif'; ctx.fillStyle = '#ffe08a'; ctx.fillText('● ' + run.runCoins, W - 16, 40);
   ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.font = '600 15px system-ui, sans-serif'; ctx.fillText(T('tower') + ' ' + tower.tp.N, W - 16, 64);
-  const x = W - 14, y0 = 110, y1 = H - 110; // прогресс башни с отметками чекпоинтов
+  const x = W - 14, y0 = 110, y1 = worldView.height - 110; // прогресс башни с отметками чекпоинтов
   ctx.fillStyle = 'rgba(255,255,255,0.12)'; rrect(x - 3, y0, 6, y1 - y0, 3); ctx.fill();
   const ph = (y1 - y0) * run.progress; if (ph > 0) { ctx.fillStyle = '#8ff0a4'; rrect(x - 3, y1 - ph, 6, ph, 3); ctx.fill(); }
   ctx.fillStyle = '#fff'; for (const p of tower.platforms) if (p.cp) ctx.fillRect(x - 6, y1 - (y1 - y0) * (-p.y / tower.tp.height), 12, 2);
@@ -408,11 +408,11 @@ function drawHUD() { // жизни показывает сама Тефа; зд�
     ctx.globalAlpha = clamp(run.bannerT / 0.5, 0, 1); ctx.font = '900 30px system-ui, sans-serif';
     ctx.lineJoin = 'round'; ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(20,12,8,0.7)'; ctx.fillStyle = '#fff';
     const s = T('tower') + ' ' + tower.tp.N + ' · ' + T('theme.' + tower.tp.theme);
-    ctx.strokeText(s, W / 2, H * 0.3); ctx.fillText(s, W / 2, H * 0.3);
+    ctx.strokeText(s, W / 2, worldView.height * 0.3); ctx.fillText(s, W / 2, worldView.height * 0.3);
     if (tower.tp.mods.length || tower.tp.exam) {
       ctx.font = '700 17px system-ui'; ctx.fillStyle = '#ffe08a';
       const mods = [tower.tp.exam && T('exam'), modifiersText(tower.tp)].filter(Boolean).join(' · ');
-      ctx.strokeText(mods, W / 2, H * .3 + 30, W - 28); ctx.fillText(mods, W / 2, H * .3 + 30, W - 28);
+      ctx.strokeText(mods, W / 2, worldView.height * .3 + 30, W - 28); ctx.fillText(mods, W / 2, worldView.height * .3 + 30, W - 28);
     }
     ctx.globalAlpha = 1;
   }
@@ -422,9 +422,9 @@ const BAND_BOTTOM = { tea:'#503118', smokehouse:'#392d30', bakery: 'rgba(102,72,
 // нижняя смертельная полоса темы (спека v2.2a §4): едет с камерой, верхний край колышется; поверх мира, под надписями и HUD.
 // Низ уходит за край поля: тряска камеры не открывает щель над заливкой из drawBg
 function drawBand() {
-  const theme = tower ? tower.tp.theme : 'kitchen', y0 = H - BAND_H, wave = x => Math.sin(x * 0.045 + tGame * 3) * 3, low = H + 40;
+  const theme = tower ? tower.tp.theme : 'kitchen', y0 = worldView.height - BAND_H, wave = x => Math.sin(x * 0.045 + tGame * 3) * 3, low = worldView.height + 40;
   const edge = () => { ctx.beginPath(); ctx.moveTo(-40, low); ctx.lineTo(-40, y0 + wave(-40)); for (let x = -40; x <= W + 40; x += 8) ctx.lineTo(x, y0 + wave(x)); ctx.lineTo(W + 40, low); ctx.closePath(); };
-  const g = ctx.createLinearGradient(0, y0 - 14, 0, H), bottom = BAND_BOTTOM[theme] || BAND_BOTTOM.kitchen;
+  const g = ctx.createLinearGradient(0, y0 - 14, 0, worldView.height), bottom = BAND_BOTTOM[theme] || BAND_BOTTOM.kitchen;
   if (theme === 'fridge') { // иней с сосульками
     g.addColorStop(0, 'rgba(210,235,255,0.55)'); g.addColorStop(1, bottom); edge(); ctx.fillStyle = g; ctx.fill();
     ctx.fillStyle = 'rgba(235,248,255,0.85)'; for (let x = 6; x < W; x += 18) { ctx.beginPath(); ctx.moveTo(x - 6, y0 + wave(x) + 2); ctx.lineTo(x, y0 - 10 + wave(x)); ctx.lineTo(x + 6, y0 + wave(x) + 2); ctx.fill(); }

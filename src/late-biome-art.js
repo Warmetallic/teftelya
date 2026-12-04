@@ -97,7 +97,7 @@ function drawBrewingSpout(h) {
 
 function drawDamperLink(h) {
   const y = h.y-camY;
-  if (h.gone || y < -125 || y > H+20) return;
+  if (h.gone || y < -125 || y > worldView.height+20) return;
   const p = platformById(tower.platforms,h.host);
   if (!p) return;
   const leverX = p.x+p.w/2-14;

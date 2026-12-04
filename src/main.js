@@ -177,7 +177,9 @@ function inJournal(x,y) {
   return state==='title' && journalRows.length>JOURNAL_ROWS && x>=48 && x<=W-48 && y>=JOURNAL_TOP-10 && y<=JOURNAL_TOP+130;
 }
 cv.addEventListener('pointerdown', e => {
-  e.preventDefault(); const [x,y]=toGame(e);
+  e.preventDefault();
+  const playing=state==='play' && !paused && !awaitTap && !adBusy;
+  const [x,y]=toGame(e,playing ? worldView : view);
   if (e.pointerType === 'touch' && state === 'play' && booted && !paused && !awaitTap && !adBusy && ball.alive) {
     if (isPauseTap(x,y) || isBoltTap(x,y)) { onTap(x,y); return; }
     if (steeringTouch || e.isPrimary === false) return;
@@ -235,12 +237,13 @@ window.addEventListener('keyup', e=>{
 });
 // --- кадр ---
 function draw() {
-  beginField();
+  beginField(worldView);
   drawBg();
-  ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip(); ctx.translate(shakeX, shakeY);
+  ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, worldView.height); ctx.clip(); ctx.translate(shakeX, shakeY);
   drawWorld();
   ctx.restore();
   if (state === 'play') drawHUD();
+  beginField();
   if (state === 'title') titleScreen();
   if (state === 'wardrobe') wardrobeScreen();
   if (state === 'shop') shopScreen();

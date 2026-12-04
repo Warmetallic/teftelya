@@ -51,7 +51,7 @@ function updateHazards(dt, hazards, env) {
       // После взведения защёлка доходит до конца, даже если Тефа за это время ушла далеко.
       const event = tickMousetrap(h, dt, env);
       if (event) ev.push(event);
-    } else if (Math.abs(h.y - ball.y) > H + 100) {
+    } else if (Math.abs(h.y - ball.y) > worldView.height + 100) {
       continue;
     } else if (h.type === 'tape' || TOOL_CYCLE[h.type]) {
       const event = tickWorkshopTrap(h, dt, env);
@@ -67,7 +67,7 @@ function updateHazards(dt, hazards, env) {
       if (event) ev.push(event);
     } else if (h.type === 'knife') {
       if (h.waitingForPlayer) {
-        if (ball.onPlatform === null || h.by - 54 < env.camY || h.y > env.camY + H - BAND_H) continue;
+        if (ball.onPlatform === null || h.by - 54 < env.camY || h.y > env.camY + worldView.height - BAND_H) continue;
         h.waitingForPlayer = false;
       }
       h.t += dt * tp.speedMul * (tp.effects?.sharp ? 1.15 : 1); h.phase = knifePhase(h.t).phase;
@@ -117,7 +117,7 @@ function updatePours(dt, env) {
       if (p.gone || Math.abs(dr.x - p.x) > p.w / 2 || !(y0 <= p.y && dr.y >= p.y)) continue;
       dr.dead = true; splats.push({ p, dx: dr.x - p.x, t: SPLAT_T }); break;
     }
-    if (dr.y > env.camY + H + 100) dr.dead = true;
+    if (dr.y > env.camY + worldView.height + 100) dr.dead = true;
   }
   drops = drops.filter(dr => !dr.dead);
   for (const s of splats) {

@@ -28,7 +28,11 @@ async function finishShopAndReward() {
   const original=d.run.runCoins;
   assert.equal(original,53);
   tap('shop');tap('buy');assert.equal(d.save.up.crust,1);assert.equal(d.coins(),8);
-  tap('shopLooks');tap('backFinish');
+  tap('shopLooks');
+  tap('offer_exam_5');
+  assert.ok(!d.buttons.some(b=>b.id==='buy' || b.id==='equipShop'));
+  assert.equal(d.coins(),8); assert.equal(d.save.skin,'none');
+  tap('backFinish');
   assert.equal(d.state,'finish');assert.equal(d.tower.tp.N,1);
   tap('double');await g.flush();g.step();
   assert.equal(d.coins(),8);assert.ok(d.buttons.some(b=>b.id==='double'));
@@ -72,7 +76,10 @@ async function finishShopAndReward() {
   assert.equal(d.run.rating.letter,'S');
   for(let i=0;i<45;i++)g.step();
   assert.ok(d.run.foodEaten>=d.run.foodTotal*.8 && d.run.deaths===0);
-  assert.ok(d.save.skins.includes('exam_5'));tap('wearReward');assert.equal(d.save.skin,'exam_5');
+  assert.ok(d.save.skins.includes('exam_5'));
+  tap('shop');tap('shopLooks');tap('offer_exam_5');
+  assert.ok(button('equipShop') && !button('buy'));tap('backFinish');
+  tap('wearReward');assert.equal(d.save.skin,'exam_5');
   const wallet=d.coins();d.finishTower();assert.equal(wallet,d.coins());
   d.doubleCoins();const doubled=d.coins();d.doubleCoins();assert.equal(d.coins(),doubled);
   tap('home');assert.equal(d.state,'title');assert.equal(d.tower.tp.N,6);
@@ -81,7 +88,9 @@ async function finishShopAndReward() {
   tap('offer_charge');tap('buy');assert.equal(d.save.up.charge,1);assert.equal(d.ball.charges,4);assert.ok(!button('buy'));
   assert.equal(d.tefaStrength(),5);
   tap('shopLooks');tap('buy');tap('equipShop');assert.equal(d.save.skin,'bow');assert.equal(d.tefaStrength(),5);
-  const paid=d.save.spent;assert.ok(!button('buy'));tap('backTitle');
+  const paid=d.save.spent;assert.ok(!button('buy'));tap('offer_exam_10');
+  assert.ok(!button('equipShop') && !button('buy'));assert.equal(d.save.skin,'bow');
+  tap('backTitle');
   const saved=JSON.parse(g.store.get('teft_save'));assert.equal(saved.spent,paid);assert.equal(saved.skin,'bow');
   d.startTower(10);d.state='play';d.finishTower();assert.equal(d.run.rating.letter,'A');assert.ok(!d.save.skins.includes('exam_10'));
   d.startTower(10);d.state='play';d.run.usedContinue=1;d.run.foodEaten=d.run.foodTotal;d.finishTower();

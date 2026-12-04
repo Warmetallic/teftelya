@@ -173,7 +173,7 @@ expose({ trapSprites });
 function drawBiomeSurface(p) {
   if (p.gone) return;
   const y = p.y - camY;
-  if (y < -32 || y > H + 32) return;
+  if (y < -32 || y > worldView.height + 32) return;
   if (p.start && tower.tp.exam) drawExamTag(p.x,y,tower.tp.N);
   if (p.room==='safe' || p.room==='rich' || p.room==='pantry') {
     ctx.save();ctx.font='bold 14px system-ui';ctx.textAlign='center';
@@ -208,5 +208,5 @@ function drawCellarLight() {
   const shade = ctx.createRadialGradient(x,y,46,x,y,330);
   shade.addColorStop(0,'rgba(10,14,17,0)'); shade.addColorStop(.44,'rgba(10,14,17,.09)');
   shade.addColorStop(.8,'rgba(8,12,15,.54)'); shade.addColorStop(1,'rgba(8,12,15,.77)');
-  ctx.fillStyle = shade; ctx.fillRect(-32,-32,W+64,H+64);
+  ctx.fillStyle = shade; ctx.fillRect(-32,-32,W+64,worldView.height+64);
 }

@@ -67,7 +67,7 @@ function drawPickupIcon(kind) {
 
 function drawPickup(p) {
   const y=p.y-camY;
-  if (p.dead || y < -40 || y > H+35) return;
+  if (p.dead || y < -40 || y > worldView.height+35) return;
   ctx.save(); ctx.translate(p.x,y+Math.sin(tGame*3+p.host)*2);
   ctx.shadowColor='#332e25'; ctx.shadowBlur=4; drawPickupIcon(p.kind); ctx.restore();
 }

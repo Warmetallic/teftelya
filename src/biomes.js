@@ -82,7 +82,7 @@ function addPendulum(level, worldSeed) {
 function tickPendulum(h, dt, env) {
   if (h.phase === 'idle') {
     const tip = h.y + 120 - env.camY;
-    if (ball.onPlatform !== null && tip >= 32 && tip <= H - BAND_H) {
+    if (ball.onPlatform !== null && tip >= 32 && tip <= worldView.height - BAND_H) {
       h.phase = 'warn'; h.time = PENDULUM_WARN;
     }
     return;
@@ -260,7 +260,7 @@ function tickBiomeTrap(h, dt, env) {
     return;
   }
   const screenY = h.y - env.camY;
-  if (ball.onPlatform !== null && screenY >= 18 && screenY <= H - BAND_H) h.seen = true;
+  if (ball.onPlatform !== null && screenY >= 18 && screenY <= worldView.height - BAND_H) h.seen = true;
   // The pepper is a visible pickup-sized prop, so touching it can light the fuse even in midair.
   if (!h.seen && h.type !== 'pepper') return;
   if (h.phase === 'cool') {
@@ -289,7 +289,7 @@ function tickBiomeTrap(h, dt, env) {
       h.warnDuration = h.firstPour ? FIRST_POUR_WARN : TRAP_WARN[h.type];
       h.time = h.warnDuration;
       if (h.firstPour) h.firstPour = false;
-      if (screenY >= 0 && screenY < H - BAND_H) biomeTell[h.type]?.();
+      if (screenY >= 0 && screenY < worldView.height - BAND_H) biomeTell[h.type]?.();
     }
     return;
   }

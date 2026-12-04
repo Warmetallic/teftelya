@@ -54,7 +54,7 @@ function overlapsTool(h, top, bottom, halfWidth) {
 function tickWorkshopTrap(h, dt, env) {
   if (h.phase === 'idle') {
     const y = h.y-env.camY;
-    if (ball.onPlatform === null || y < 45 || y > H-BAND_H || Math.abs(ball.y-h.y) > 290) return;
+    if (ball.onPlatform === null || y < 45 || y > worldView.height-BAND_H || Math.abs(ball.y-h.y) > 290) return;
     h.phase = h.type === 'tape' ? 'ready' : 'warn'; h.time = 0;
     if (h.type === 'burner') tone(210, 480, .17, 'triangle', .08);
     return;
