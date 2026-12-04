@@ -89,13 +89,23 @@ function titleScreen() {
   ctx.fillStyle='rgba(255,255,255,0.85)';ctx.font='500 19px system-ui';
   const debut = towerMilestones().find(u => u.tower === tower.tp.N);
   const hint = 'hint.' + (debut ? debut.type : tower.tp.theme);
-  [T(navigator.maxTouchPoints>0?'thumbHint':'hint1'), T('hint2'), T(hint)].forEach((l, i) => ctx.fillText(l, W / 2, H * 0.36 + i * 28, W - 32));
-  if (tower.tp.mods.length) { ctx.fillStyle = '#ffe08a'; ctx.font = '700 16px system-ui'; ctx.fillText(modifiersText(tower.tp), W / 2, H * 0.36 + 86, W - 32); }
-  button('play', W / 2, H * 0.5, 260, 60, T(runInMenu ? 'resumeTower' : 'play'), '', false);
+  const hints = [T(navigator.maxTouchPoints>0?'thumbHint':'hint1'), T('hint2'), T(hint)];
+  let hintY = H * 0.36;
+  for (const line of hints) {
+    ctx.fillText(line, W / 2, hintY, W - 32);
+    hintY += 28;
+  }
+  if (tower.tp.mods.length) {
+    ctx.fillStyle = '#ffe08a'; ctx.font = '700 16px system-ui';
+    ctx.fillText(modifiersText(tower.tp), W / 2, hintY, W - 32);
+    hintY += 28;
+  }
+  const playY = hintY + 38;
+  button('play', W / 2, playY, 260, 60, T(runInMenu ? 'resumeTower' : 'play'), '', false);
   const upcoming = towerMilestones().find(u => u.tower > tower.tp.N);
   if (upcoming) {
     ctx.font = '600 17px system-ui'; ctx.fillStyle = '#ffe4a3';
-    ctx.fillText(T('until.' + upcoming.type, upcoming.tower - tower.tp.N), W / 2, H * 0.5 + 62, W - 32);
+    ctx.fillText(T('until.' + upcoming.type, upcoming.tower - tower.tp.N), W / 2, playY + 62, W - 32);
   }
   const examN = Math.ceil(tower.tp.N/5)*5;
   examTicket(examN,551,tower.tp.exam ? T('exam.goal',fmtTime(tower.tp.par)) : T('exam.rule'),

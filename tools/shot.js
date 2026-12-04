@@ -62,6 +62,20 @@ const dead = async (g, d) => { await up(g, d, 3); d.setRunCoins(23); d.die('fly'
 const finish = async (g, d) => { d.state = 'play'; d.run.foodEaten = Math.round(d.run.foodTotal * 0.9); d.run.time = 80; d.setRunCoins(31); d.finishTower(); steps(g, 40); };
 (async () => {
   await shoot('title', 480, 854, async g => { g.step(); });
+  await shoot('resume_modifiers_phone', 390, 548, (g, d) => {
+    navigator.maxTouchPoints = 1;
+    function tapMenu(id) {
+      const {x, y} = d.buttons.find(b => b.id === id);
+      const px = d.view.offX + x * d.view.scale, py = d.view.offY + y * d.view.scale;
+      g.touch('pointerdown', px, py); g.touch('pointerup', px, py); g.step();
+    }
+    g.step();
+    tapMenu('play');
+    g.key('Escape'); g.step();
+    tapMenu('pauseMenu');
+    if (!d.buttons.some(b => b.label === d.T('resumeTower')) || !d.tower.tp.mods.length)
+      throw new Error('Для снимка нужно меню начатой башни с модификатором');
+  }, {store: {teft_save: JSON.stringify({v:4, tower:6, log:{5:{r:'A',t:81},4:{r:'B',t:73},3:{r:'A',t:46}}})}});
   await shoot('title_cp', 480, 854, async g => { g.step(); }, { store: { teft_save: JSON.stringify({ v: 4, earned: 0, spent: 0, up: {}, skins: [], skin: 'none', tower: 2, log: { 1: { r: 'A', t: 120 } }, cp: 1 }) } });
   await shoot('play', 480, 854, play);
   await shoot('phone_full_width',390,548,play);

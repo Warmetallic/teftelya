@@ -153,6 +153,28 @@ const ctx = new Proxy({}, { get: (t, k) => k === 'fillText' ? s => texts.push(St
   }
   assert.strictEqual(rebakes, 0, 'частое тело не вытесняется из кэша');
   delete document.createElement;
+  // В коротком окне над баннером строка модификаторов отделена от основной кнопки.
+  {
+    const pen = require('canvas').createCanvas(390, 548).getContext('2d');
+    const menu = require('./_env')(pen, {width:390, height:548}).dbg();
+    await menu.YG.init(); await menu.loadSave();
+    const lines = new Map();
+    pen.fillText = (text, x, y) => {
+      const ink = pen.measureText(text);
+      lines.set(text, {top:y-ink.actualBoundingBoxAscent, bottom:y+ink.actualBoundingBoxDescent});
+    };
+    for (const lang of ['ru', 'en', 'tr']) for (const n of [6, 11, 16]) {
+      menu.setLang(lang); menu.startTower(n); lines.clear(); menu.titleScreen();
+      const play = menu.buttons.find(b => b.id === 'play');
+      const mods = [...lines].find(([text]) => text.endsWith('+' + menu.tower.tp.bonusPct + '%'));
+      assert.ok(mods, 'на титуле показаны модификаторы башни '+n);
+      const gap = (play.y - play.h / 2 - mods[1].bottom) * menu.view.scale;
+      assert.ok(gap >= 18, lang+' · башня '+n+' · отступ над кнопкой '+gap.toFixed(1)+' px');
+      const next = menu.towerMilestones().find(u => u.tower > n);
+      const hint = lines.get(menu.T('until.'+next.type, next.tower-n));
+      assert.ok(hint.top > play.y + play.h / 2 && hint.bottom < 551);
+    }
+  }
   // арт тем (спека v2.2c §6, §8): без картинок artBg → false и рисуется старый фон; с картинками (здесь — холсты) artPrepare
   // печёт слои темы, artBg покрывает поле при любом camY (нет щелей на стыках повторов); ожидание картинок не дольше maxMs
   { const { createCanvas } = require('canvas'); const real = createCanvas(480, 854), rctx = real.getContext('2d');
