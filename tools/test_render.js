@@ -166,6 +166,7 @@ const ctx = new Proxy({}, { get: (t, k) => k === 'fillText' ? s => texts.push(St
     for (const lang of ['ru', 'en', 'tr']) for (const n of [6, 11, 16]) {
       menu.setLang(lang); menu.startTower(n); lines.clear(); menu.titleScreen();
       const play = menu.buttons.find(b => b.id === 'play');
+      assert.equal(menu.view.offY + play.y * menu.view.scale, menu.view.winH / 2, 'центр кнопки по высоте игрового окна');
       const mods = [...lines].find(([text]) => text.endsWith('+' + menu.tower.tp.bonusPct + '%'));
       assert.ok(mods, 'на титуле показаны модификаторы башни '+n);
       const gap = (play.y - play.h / 2 - mods[1].bottom) * menu.view.scale;

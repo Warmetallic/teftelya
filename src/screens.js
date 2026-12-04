@@ -79,28 +79,25 @@ function wardrobeScreen() {
 
 function titleScreen() {
   clearButtons(); dim(0.6);
-  ctx.textAlign = 'center'; ctx.fillStyle = '#fff';
-  ctx.font = '900 56px system-ui, sans-serif'; ctx.fillText(T('tower') + ' ' + tower.tp.N, W / 2, H * 0.22);
-  ctx.font = '600 22px system-ui, sans-serif'; ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.fillText(T('theme.' + tower.tp.theme) + (tower.tp.exam ? ' · '+T('exam') : ''), W / 2, H * 0.22 + 36, W-30);
-  if (save.cp) { ctx.fillStyle = '#8ff0a4'; ctx.font = '600 18px system-ui, sans-serif'; ctx.fillText(T('checkpoint', save.cp), W / 2, H * 0.22 + 64); }
-  ctx.font = '500 19px system-ui, sans-serif'; ctx.fillStyle = 'rgba(255,255,255,0.85)';
-  ctx.fillStyle='#d7e4c9';ctx.font='600 17px system-ui';
-  ctx.fillText(T('strength',tefaStrength())+'   ·   '+T('suggestedStrength',suggestedStrength(tower.tp.N)),W/2,277,W-32);
-  ctx.fillStyle='rgba(255,255,255,0.85)';ctx.font='500 19px system-ui';
+  const playY = H / 2;
   const debut = towerMilestones().find(u => u.tower === tower.tp.N);
-  const hint = 'hint.' + (debut ? debut.type : tower.tp.theme);
-  const hints = [T(navigator.maxTouchPoints>0?'thumbHint':'hint1'), T('hint2'), T(hint)];
-  let hintY = H * 0.36;
-  for (const line of hints) {
-    ctx.fillText(line, W / 2, hintY, W - 32);
-    hintY += 28;
-  }
-  if (tower.tp.mods.length) {
+  const hints = [T(navigator.maxTouchPoints>0?'thumbHint':'hint1'), T('hint2'), T('hint.' + (debut ? debut.type : tower.tp.theme))];
+  const modifier = modifiersText(tower.tp);
+  const lastLineY = playY - 66, lineHeight = 28;
+  const firstHintY = lastLineY - (hints.length - 1) * lineHeight - (modifier ? lineHeight : 0);
+  const titleY = firstHintY - 120;
+  ctx.textAlign = 'center'; ctx.fillStyle = '#fff';
+  ctx.font = '900 56px system-ui, sans-serif'; ctx.fillText(T('tower') + ' ' + tower.tp.N, W / 2, titleY);
+  ctx.font = '600 22px system-ui, sans-serif'; ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.fillText(T('theme.' + tower.tp.theme) + (tower.tp.exam ? ' · '+T('exam') : ''), W / 2, titleY + 36, W-30);
+  if (save.cp) { ctx.fillStyle = '#8ff0a4'; ctx.font = '600 18px system-ui, sans-serif'; ctx.fillText(T('checkpoint', save.cp), W / 2, titleY + 64); }
+  ctx.fillStyle='#d7e4c9';ctx.font='600 17px system-ui';
+  ctx.fillText(T('strength',tefaStrength())+'   ·   '+T('suggestedStrength',suggestedStrength(tower.tp.N)),W/2,firstHintY-30,W-32);
+  ctx.fillStyle='rgba(255,255,255,0.85)';ctx.font='500 19px system-ui';
+  hints.forEach((line, i) => ctx.fillText(line, W / 2, firstHintY + i * lineHeight, W - 32));
+  if (modifier) {
     ctx.fillStyle = '#ffe08a'; ctx.font = '700 16px system-ui';
-    ctx.fillText(modifiersText(tower.tp), W / 2, hintY, W - 32);
-    hintY += 28;
+    ctx.fillText(modifier, W / 2, lastLineY, W - 32);
   }
-  const playY = hintY + 38;
   button('play', W / 2, playY, 260, 60, T(runInMenu ? 'resumeTower' : 'play'), '', false);
   const upcoming = towerMilestones().find(u => u.tower > tower.tp.N);
   if (upcoming) {

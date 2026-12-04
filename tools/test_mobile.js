@@ -144,6 +144,11 @@ async function testPhone(name,url,bot,language) {
     if (name==='iphone' && language==='ru') await screenshot('cosmetics_shelf');
     await tapButton('backTitle');
     await label('play',resume);
+    const resumeY = await page.evaluate(() => {
+      const {buttons, view} = __dbg;
+      return view.offY + buttons.find(b => b.id === 'play').y * view.scale;
+    });
+    assert.ok(Math.abs(resumeY - compact.height / 2) < 0.5, 'кнопка продолжения по центру окна');
     await tapButton('play');
     assert.deepEqual(await page.evaluate(()=>[__dbg.ball.charges,__dbg.YG.gameplayActive,__dbg.soundEnabled]),[chargesBeforeResume,true,false]);
     await page.addScriptTag({content:'{const module={exports:{}};'+bot+'\nwindow.mobileBot=module.exports;}'});
