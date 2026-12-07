@@ -115,8 +115,9 @@ function onTap(x, y) {
   audio();
   if (awaitTap) {
     awaitTap = false;
-    unmuteAudio();
     const openMenu = hitButton(x, y)?.id === 'pauseMenu';
+    if (openMenu) updateMusic(null);
+    unmuteAudio();
     clearButtons();
     if (openMenu) {
       runInMenu = true;
@@ -257,6 +258,7 @@ function frame(now) {
   const dt = Math.min(0.033, Math.max(0, (now - last) / 1000)); last = now;
   if (booted) {
     if (!paused && !awaitTap && !adBusy && !runInMenu) { update(dt); sessionT += dt; }
+    updateMusic(state === 'play' ? tower.tp.theme : null);
     draw();
   } else loadingScreen();
   requestAnimationFrame(frame);

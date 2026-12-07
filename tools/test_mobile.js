@@ -82,6 +82,27 @@ async function testPhone(name,url,bot,language) {
     }
     for(let i=0;i<2 && await page.evaluate(()=>__dbg.lang)!==language;i++) await tapButton('language');
     await label('play',play);
+    if (language==='ru') {
+      // Only music uses custom instrument waves. Observe notes scheduled by the running game.
+      await page.evaluate(()=>{
+        window.scoreNotes=0;
+        const setWave=OscillatorNode.prototype.setPeriodicWave;
+        OscillatorNode.prototype.setPeriodicWave=function(wave) {
+          window.scoreNotes++; window.scoreContext=this.context;
+          return setWave.call(this,wave);
+        };
+      });
+      await tapButton('play');
+      await page.waitForFunction(()=>window.scoreNotes>=5 && scoreContext.state==='running');
+      await page.touchscreen.tap(device.viewport.width/2,await page.evaluate(()=>__dbg.worldView.offY+33*__dbg.worldView.scale));
+      await page.waitForFunction(()=>__dbg.awaitTap && scoreContext.state==='suspended');
+      await tapButton('pauseMenu');
+      await label('play',resume);
+      const pausedNotes=await page.evaluate(()=>window.scoreNotes);
+      await tapButton('play');
+      await page.waitForFunction(n=>window.scoreNotes>n && scoreContext.state==='running',pausedNotes);
+      await page.reload(); await ready(); await label('play',play);
+    }
     await tapButton('sound');
     assert.equal(await page.evaluate(()=>__dbg.soundEnabled),false);
     await page.reload();

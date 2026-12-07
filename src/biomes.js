@@ -289,7 +289,10 @@ function tickBiomeTrap(h, dt, env) {
       h.warnDuration = h.firstPour ? FIRST_POUR_WARN : TRAP_WARN[h.type];
       h.time = h.warnDuration;
       if (h.firstPour) h.firstPour = false;
-      if (screenY >= 0 && screenY < worldView.height - BAND_H) biomeTell[h.type]?.();
+      if (screenY >= 0 && screenY < worldView.height - BAND_H) {
+        duckMusic();
+        biomeTell[h.type]?.();
+      }
     }
     return;
   }

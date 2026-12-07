@@ -143,6 +143,7 @@ function damage(n, reason, fx, fy) {
   jumpOwner = null;
   ball.mass -= n; powerHit(); run.invuln = INVULN_HIT;
   loseMeat(fx, fy, n * 2); jolt(fx, fy, 260); camShake = 10; sfx.hit();
+  if (ball.mass > 0) tefaVoice('hurt');
   ball.vy = Math.min(ball.vy, -260); ball.vx = (ball.x < fx ? -1 : 1) * 200; ball.onPlatform = null;
   if (ball.mass <= 0) { ball.mass = 0; die(reason); } else popText(ball.x, ball.y - ball.r - 10, T('die.' + reason), '#ff7a6b', true);
   return true;
@@ -195,13 +196,13 @@ function finishTower() {
   save.tower = Math.max(save.tower, N + 1); save.cp = 0; persist();
   ball.x = clamp(ball.x, roofP.x - roofP.w / 2 + ball.r, roofP.x + roofP.w / 2 - ball.r); ball.y = roofP.y - ball.r; ball.vx = 0; ball.vy = 0; ball.onPlatform = roofP.id; // под экраном финиша Тефа стоит на крыше
   state = 'finish'; tGame = 0;
-  if (isExamTower(N) && rt.letter==='S') sfx.examSkin(); else sfx.big(); camShake = 8; YG.gameplayStop();
+  if (isExamTower(N) && rt.letter==='S') sfx.examSkin(); else sfx.finish(); camShake = 8; YG.gameplayStop();
 }
-function reachCheckpoint(p) { run.cp = p.cp; save.cp = p.cp; heal(massMax()); delayPours(4); persist(); popText(p.x, p.y - 40, T('checkpoint', p.cp), '#8ff0a4', true); sfx.buy(); }
+function reachCheckpoint(p) { run.cp = p.cp; save.cp = p.cp; heal(massMax()); delayPours(4); persist(); popText(p.x, p.y - 40, T('checkpoint', p.cp), '#8ff0a4', true); sfx.checkpoint(); }
 function onLand(p, vy) {
   jumpOwner = null;
   ball.charges = chargesMax();
-  if (vy > 80) { squash(Math.min(vy, 900) * 0.5); crumbs(ball.x, ball.y + ball.r); }
+  if (vy > 80) { squash(Math.min(vy, 900) * 0.5); crumbs(ball.x, ball.y + ball.r); landingSound(p.type, vy); }
   run.lastLandId = p.id;
   if (!run.visited.has(p.id)) { run.visited.add(p.id); onPower(powerAdd(1)); flyStreakAdd(1); } // только первая посадка: прыжками туда-обратно шкалу не накрутить
   if (p.cp > run.cp) reachCheckpoint(p);
@@ -223,7 +224,7 @@ function updateRun(dt) {
     ball.vx=rough ? 0 : side*Math.abs(ball.vx)*.6;
   }
   for (const e of updatePlatforms(dt, tower.platforms, tp)) {
-    if (e.type === 'crumble') { burst(e.p.x, e.p.y, '#f6c343', 16, 200, 0.6, 4); continue; } // сыр раскрошился
+    if (e.type === 'crumble') { burst(e.p.x, e.p.y, '#f6c343', 16, 200, 0.6, 4); if (Math.abs(e.p.y-ball.y)<worldView.height/2) sfx.crumble(); continue; }
     if (e.type === 'launch') { launchUp(); continue; } // тостер или лопатка подбрасывают — и в берсерке тоже
     if (isBerserk()) continue; // спека §4.4: в берсерке Тефа не горит — ни урона, ни подброса; таймер сковородки уже сброшен в platforms.js
     damage(1, e.p.type === 'pan' ? 'pan' : 'heat', e.p.x, e.p.y + 40);

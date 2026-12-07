@@ -70,8 +70,13 @@ function updateHazards(dt, hazards, env) {
         if (ball.onPlatform === null || h.by - 54 < env.camY || h.y > env.camY + worldView.height - BAND_H) continue;
         h.waitingForPlayer = false;
       }
+      const previousPhase=h.phase;
       h.t += dt * tp.speedMul * (tp.effects?.sharp ? 1.15 : 1); h.phase = knifePhase(h.t).phase;
       const ky = knifeY(h);
+      if (h.board != null && previousPhase!=='wind' && h.phase==='wind' &&
+          ky >= env.camY && ky < env.camY+worldView.height-BAND_H && Math.abs(h.y-ball.y)<300) {
+        duckMusic(); biomeTell.knife();
+      }
       if (h.phase === 'strike' && Math.abs(ball.x - h.x) < R + 8 && Math.abs(ball.y - (ky + 40)) < R + 40) {
         if (env.berserk) { h.gone = true; ev.push({ type: 'smash', h, x: h.x, y: ky }); } else ev.push({ type: 'hit', reason: 'knife', x: h.x, y: ky });
       }
