@@ -5,7 +5,7 @@ const path = require('node:path');
 const assert = require('node:assert/strict');
 const {spawnSync, execFileSync} = require('node:child_process');
 const {profiles, root} = require('./mobile');
-const output = path.join(root,'shots','audio');
+const output = path.join(root,'shots','audio','tavern');
 
 function encode(name, pcm) {
   const result=spawnSync('ffmpeg',['-hide_banner','-loglevel','error','-y','-f','s16le','-ar','44100',
@@ -18,6 +18,7 @@ async function main() {
   try {
     const page=await browser.newPage();
     await page.addScriptTag({content:'function expose() {}'});
+    await page.addScriptTag({path:path.join(root,'assets','music','tavern-samples.js')});
     for (const file of ['audio','music','tefa-voice']) await page.addScriptTag({path:path.join(root,'src',file+'.js')});
     const themes=await page.evaluate(()=>Object.keys(BIOME_SCORES));
     const excerpts=[], playlist=['#EXTM3U'];
@@ -40,14 +41,14 @@ async function main() {
         } else {
           const {events,duration}=arrangeMusic(theme), frames=Math.round(duration*rate);
           // Warm up the room and any ringing note from the tail before the cut at the loop seam.
-          const preroll=1, ctx=new OfflineAudioContext(2,frames+rate*preroll,rate), mix=musicBus(ctx,ctx.destination);
+          const preroll=2, ctx=new OfflineAudioContext(2,frames+rate*preroll,rate), mix=musicBus(ctx,ctx.destination);
           for (const e of events) {
             const tail=preroll+e.time-duration;
-            if (tail>=0) playScoreNote(ctx,mix.input,tail,e);
-            playScoreNote(ctx,mix.input,preroll+e.time,e);
+            if (tail>=0) playScoreNote(ctx,mix,tail,e);
+            playScoreNote(ctx,mix,preroll+e.time,e);
           }
           const sound=await ctx.startRendering();
-          channels=[sound.getChannelData(0).subarray(rate),sound.getChannelData(1).subarray(rate)];
+          channels=[sound.getChannelData(0).subarray(rate*preroll),sound.getChannelData(1).subarray(rate*preroll)];
         }
         const pcm=new Int16Array(channels[0].length*2);
         let peak=0, energy=0;
@@ -64,7 +65,7 @@ async function main() {
       encode(theme,pcm);
       if (theme!=='tefa-and-effects') {
         playlist.push('#EXTINF:'+Math.round(encoded.seconds)+','+encoded.title,theme+'.mp3');
-        const frames=44100*4, slice=Buffer.from(pcm.subarray(0,frames*4));
+        const frames=44100*7, slice=Buffer.from(pcm.subarray(0,frames*4));
         for (let i=0;i<frames;i++) {
           const fade=Math.min(1,i/650,(frames-1-i)/5000);
           for (let c=0;c<2;c++) {const p=i*4+c*2;slice.writeInt16LE(Math.round(slice.readInt16LE(p)*fade),p);}

@@ -16,7 +16,7 @@ async function serveBuild() {
     if (!target.startsWith(dist+path.sep)) {res.writeHead(404).end();return;}
     try {
       const data=await fs.readFile(target);
-      const mime={'.html':'text/html; charset=utf-8','.png':'image/png','.webp':'image/webp','.jpg':'image/jpeg'};
+      const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.png':'image/png','.webp':'image/webp','.jpg':'image/jpeg'};
       res.writeHead(200,{'Content-Type':mime[path.extname(target)]||'application/octet-stream'});
       res.end(data);
     } catch {res.writeHead(404).end();}
@@ -83,13 +83,15 @@ async function testPhone(name,url,bot,language) {
     for(let i=0;i<2 && await page.evaluate(()=>__dbg.lang)!==language;i++) await tapButton('language');
     await label('play',play);
     if (language==='ru') {
-      // Only music uses custom instrument waves. Observe notes scheduled by the running game.
+      // Instrument recordings are mono at 22050 Hz. The game synthesizes foley separately.
       await page.evaluate(()=>{
         window.scoreNotes=0;
-        const setWave=OscillatorNode.prototype.setPeriodicWave;
-        OscillatorNode.prototype.setPeriodicWave=function(wave) {
-          window.scoreNotes++; window.scoreContext=this.context;
-          return setWave.call(this,wave);
+        const start=AudioBufferSourceNode.prototype.start;
+        AudioBufferSourceNode.prototype.start=function(...args) {
+          if (!this.loop && this.buffer?.sampleRate===22050) {
+            window.scoreNotes++; window.scoreContext=this.context;
+          }
+          return start.apply(this,args);
         };
       });
       await tapButton('play');
