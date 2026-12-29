@@ -68,12 +68,20 @@ function tickKitchenTrap(h,dt,env) {
     if (h.phase==='active' && h.type==='roller') { h.gone=true; return; }
     h.phase=h.phase==='warn'?'active':h.phase==='active'?'cool':'idle';
     h.hit=false;
+    if (h.phase==='active' && h.y>=env.camY && h.y<env.camY+worldView.height-BAND_H) {
+      if (h.type==='roller') trapSound.roller();
+      else trapSound.brew();
+    }
   }
   if (h.phase!=='active') return;
   if (h.type==='hood') {
     const along=(ball.x-h.x)*h.dir;
-    if (along>0 && along<208 && Math.abs(ball.y-h.y)<32 && ball.onPlatform===null && !ball.tape && !env.berserk)
+    const inStream=along>0 && along<208 && Math.abs(ball.y-h.y)<32 && ball.onPlatform===null && !ball.tape && !env.berserk;
+    if (inStream) {
+      if (!h.pushing) trapSound.hood();
       ball.vx=clamp(ball.vx+h.dir*285*dt,-VX_MAX,VX_MAX);
+    }
+    h.pushing=inStream;
     return;
   }
   if (h.type==='grater' || (env.invuln && !env.berserk) || (h.hit && !env.berserk)) return;

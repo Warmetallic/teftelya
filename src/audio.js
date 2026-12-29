@@ -29,9 +29,9 @@ function tone(f0, f1, dur, type = 'sine', vol = 0.25, delay = 0) {
   g.gain.exponentialRampToValueAtTime(0.001, start + dur);
   o.connect(g).connect(ac.destination); o.start(start); o.stop(start + dur);
 }
-function rustle(hz, duration, amount) {
+function rustle(hz, duration, amount, delay = 0) {
   const ac=audio();
-  if (ac) noiseTap(ac,ac.destination,ac.currentTime,hz,.8,duration,amount);
+  if (ac) noiseTap(ac,ac.destination,ac.currentTime+delay,hz,.8,duration,amount);
 }
 // Short, distinct tells accompany the visible windup of each signature trap.
 const biomeTell = {
@@ -44,9 +44,66 @@ const biomeTell = {
   brew() { tone(660,654,.19,'sine',.10); tone(994,974,.11,'sine',.045); },
   smoke() { rustle(1080,.33,.23); tone(200,145,.12,'triangle',.08); tone(124,85,.19,'triangle',.07,.10); },
 };
+// A contact sound plays even when the character is taking a breath between reactions.
+function foodSound(kind) {
+  switch (kind) {
+    case 'ketchup':
+      tone(490,155,.085,'sine',.14); tone(610,290,.06,'sine',.09,.058);
+      break;
+    case 'pasta':
+      rustle(1850,.075,.34); rustle(2730,.055,.25,.064);
+      break;
+    default:
+      rustle(1120,.10,.27); tone(295,125,.09,'triangle',.14);
+  }
+  tefaVoice('yum');
+}
+const pickupSound = {
+  sauce() {
+    rustle(1580,.085,.20); tone(305,560,.10,'sine',.14);
+    tone(760,775,.20,'sine',.105,.075);
+  },
+  parsley() {
+    rustle(2600,.11,.31); rustle(1870,.095,.23,.09);
+    tone(680,1060,.14,'sine',.102,.045);
+  },
+};
+const trapSound = {
+  chain() {
+    tone(1040,825,.085,'triangle',.095); rustle(1680,.09,.18);
+    tone(1370,1030,.11,'sine',.072,.09);
+  },
+  spring() { rustle(2150,.052,.25); tone(710,980,.12,'triangle',.077,.018); },
+  snap() {
+    rustle(2100,.047,.51); tone(290,85,.068,'triangle',.20);
+    tone(1150,860,.105,'sine',.072,.018);
+  },
+  knife() { rustle(2760,.06,.25); tone(390,136,.094,'triangle',.14,.026); },
+  icicle() {
+    rustle(3200,.08,.28); tone(1890,1620,.105,'sine',.105);
+    tone(2420,1950,.08,'sine',.078,.047);
+  },
+  steam() { rustle(2450,.34,.36); rustle(1570,.19,.24,.082); },
+  pepper() { tone(235,78,.15,'triangle',.20); rustle(1840,.15,.38); },
+  flour() { rustle(920,.21,.37); tone(198,72,.125,'sine',.17); },
+  brew() {
+    rustle(1150,.27,.25); tone(545,288,.08,'sine',.10);
+    tone(440,230,.09,'sine',.085,.105); tone(600,280,.07,'sine',.07,.20);
+  },
+  smoke() { rustle(670,.36,.33); rustle(1330,.19,.17,.085); },
+  rat() { tone(1420,860,.078,'sine',.095); rustle(1330,.09,.20,.10); },
+  fly() { tone(215,330,.18,'sawtooth',.047); tone(312,245,.13,'sawtooth',.039,.13); },
+  oil() { tone(680,381,.074,'sine',.11); tone(510,285,.066,'sine',.08,.116); },
+  mallet() { tone(193,76,.15,'triangle',.18); rustle(925,.10,.27); },
+  roller() { tone(165,90,.16,'triangle',.12); rustle(790,.14,.23,.032); },
+  tape() { rustle(1550,.17,.32); tone(340,145,.105,'triangle',.10); },
+  hood() { rustle(1020,.31,.26); },
+  grater() { rustle(2250,.14,.27); rustle(1520,.08,.19,.08); },
+  fork() { tone(1140,1134,.16,'sine',.12); tone(1710,1700,.085,'sine',.06); },
+};
 const sfx = {
-  jump: m => { tone(170 - m * 4, 310 - m * 6, .11, 'sine', .13); tefaVoice('jump'); },
-  eat: () => { rustle(1750,.075,.29); tone(390,180,.07,'sine',.10); tefaVoice('yum'); },
+  jump: m => { rustle(930,.075,.19); tone(180 - m * 4, 330 - m * 6, .12, 'sine', .15); tefaVoice('jump'); },
+  eat: foodSound,
   big: () => { tone(150,82,.27,'triangle',.20); tone(350,830,.18,'triangle',.09); tefaVoice('power'); },
   checkpoint: () => { tone(587,587,.16,'sine',.13); tone(880,880,.29,'sine',.12,.11); },
   finish: () => { tone(392,392,.16,'triangle',.10); tone(494,494,.17,'triangle',.09,.12); tone(587,587,.35,'triangle',.10,.25); tefaVoice('win'); },
@@ -55,7 +112,8 @@ const sfx = {
     for (const [i,f] of [523.25,659.25,783.99,1046.5].entries()) tone(f,f*.998,i===3?.32:.16,'triangle',.13,i*.085);
     tefaVoice('win');
   },
-  hit: () => { rustle(870,.10,.29); tone(145,62,.17,'triangle',.16); },
+  hit: () => { rustle(940,.095,.32); tone(182,66,.15,'triangle',.18); },
+  smash: () => { trapSound.snap(); rustle(1240,.17,.24,.055); },
   die: () => { tone(213,73,.42,'triangle',.10); tefaVoice('fall'); },
   buy:  () => { tone(600, 900, 0.08, 'triangle', 0.18); tone(900, 1300, 0.1, 'triangle', 0.15); },
 };

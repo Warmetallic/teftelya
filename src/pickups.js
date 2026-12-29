@@ -36,7 +36,7 @@ function collectPickup(p) {
   const color = PICKUP_COLORS[p.kind];
   burst(p.x,p.y,color,10,160,.4,3);
   popText(p.x,p.y-25,T('pickup.'+p.kind),color,true);
-  tone(440,720,.13,'triangle',.12);
+  pickupSound[p.kind]();
 }
 
 function drawPickupIcon(kind) {

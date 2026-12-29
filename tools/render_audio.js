@@ -2,6 +2,7 @@
 // Output is a listening copy; the game plays the same score directly, without downloads.
 const fs = require('node:fs');
 const path = require('node:path');
+const {pathToFileURL} = require('node:url');
 const assert = require('node:assert/strict');
 const {spawnSync, execFileSync} = require('node:child_process');
 const {profiles, root} = require('./mobile');
@@ -17,27 +18,18 @@ async function main() {
   const browser=await profiles.android.engine.launch();
   try {
     const page=await browser.newPage();
-    await page.addScriptTag({content:'function expose() {}'});
-    await page.addScriptTag({path:path.join(root,'assets','music','tavern-samples.js')});
-    for (const file of ['audio','music','tefa-voice']) await page.addScriptTag({path:path.join(root,'src',file+'.js')});
+    await page.addInitScript(()=>{window.__TEFT_CFG={manualBoot:true};});
+    await page.goto(pathToFileURL(path.join(root,'index.html')).href);
+    await page.addScriptTag({path:path.join(root,'tools','audio-scenes.js')});
     const themes=await page.evaluate(()=>Object.keys(BIOME_SCORES));
+    const scenes=['tefa-voice','tefa-and-effects','tower-with-effects'];
     const excerpts=[], playlist=['#EXTM3U'];
-    for (const theme of [...themes,'tefa-and-effects']) {
+    for (const theme of [...themes,...scenes]) {
       const encoded=await page.evaluate(async theme=>{
         const rate=44100;
         let channels;
-        if (theme==='tefa-and-effects') {
-          const cues=[()=>sfx.jump(4),()=>landingSound('plate',610),()=>sfx.eat(),()=>{sfx.hit();tefaVoice('hurt');},
-            ()=>sfx.die(),()=>sfx.checkpoint(),()=>sfx.big(),()=>sfx.finish(),
-            ()=>landingSound('shelf',600),()=>landingSound('dough',600),()=>sfx.crumble(),()=>biomeTell.knife(),()=>biomeTell.steam(),()=>biomeTell.rat(),()=>biomeTell.brew()];
-          const spacing=Math.round(.80*rate);
-          channels=[new Float32Array(cues.length*spacing),new Float32Array(cues.length*spacing)];
-          for (const [i,cue] of cues.entries()) {
-            AC=new OfflineAudioContext(2,spacing,rate); tefaSpeech=null; quietVoiceUntil=0;
-            cue();
-            const sound=await AC.startRendering();
-            for (let c=0;c<2;c++) channels[c].set(sound.getChannelData(c),i*spacing);
-          }
+        if (!Object.hasOwn(BIOME_SCORES,theme)) {
+          channels=await renderSoundScene(theme,rate);
         } else {
           const {events,duration}=arrangeMusic(theme), frames=Math.round(duration*rate);
           // Warm up the room and any ringing note from the tail before the cut at the loop seam.
@@ -50,20 +42,21 @@ async function main() {
           const sound=await ctx.startRendering();
           channels=[sound.getChannelData(0).subarray(rate*preroll),sound.getChannelData(1).subarray(rate*preroll)];
         }
+        const gain=Object.hasOwn(BIOME_SCORES,theme) ? 2.7 : 1.85;
         const pcm=new Int16Array(channels[0].length*2);
         let peak=0, energy=0;
         for (let i=0;i<channels[0].length;i++) for (let c=0;c<2;c++) {
           const v=channels[c][i]; peak=Math.max(peak,Math.abs(v)); energy+=v*v;
-          pcm[2*i+c]=Math.max(-32767,Math.min(32767,Math.round(v*32767*2.7)));
+          pcm[2*i+c]=Math.max(-32767,Math.min(32767,Math.round(v*32767*gain)));
         }
         const bytes=new Uint8Array(pcm.buffer), chunks=[];
         for (let i=0;i<bytes.length;i+=0x6000) chunks.push(btoa(String.fromCharCode(...bytes.subarray(i,i+0x6000))));
-        return {base64:chunks.join(''),title:BIOME_SCORES[theme]?.title,peak,rms:Math.sqrt(energy/pcm.length),seconds:pcm.length/(2*rate)};
+        return {base64:chunks.join(''),gain,title:BIOME_SCORES[theme]?.title,peak,rms:Math.sqrt(energy/pcm.length),seconds:pcm.length/(2*rate)};
       },theme);
-      assert.ok(encoded.rms>.003 && encoded.peak*2.7<1,theme+' silence or clipping');
+      assert.ok(encoded.rms>.003 && encoded.peak*encoded.gain<1,theme+' silence or clipping');
       const pcm=Buffer.from(encoded.base64,'base64');
       encode(theme,pcm);
-      if (theme!=='tefa-and-effects') {
+      if (themes.includes(theme)) {
         playlist.push('#EXTINF:'+Math.round(encoded.seconds)+','+encoded.title,theme+'.mp3');
         const frames=44100*7, slice=Buffer.from(pcm.subarray(0,frames*4));
         for (let i=0;i<frames;i++) {

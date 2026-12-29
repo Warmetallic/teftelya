@@ -83,7 +83,7 @@ function tickPendulum(h, dt, env) {
   if (h.phase === 'idle') {
     const tip = h.y + 120 - env.camY;
     if (ball.onPlatform !== null && tip >= 32 && tip <= worldView.height - BAND_H) {
-      h.phase = 'warn'; h.time = PENDULUM_WARN;
+      h.phase = 'warn'; h.time = PENDULUM_WARN; trapSound.chain();
     }
     return;
   }
@@ -134,7 +134,7 @@ function tickMousetrap(h, dt, env) {
   if (h.phase === 'idle') {
     if (onBait) {
       h.phase = 'warn'; h.time = MOUSETRAP_WARN;
-      tone(740, 430, 0.075, 'triangle', 0.12);
+      trapSound.spring();
     }
     return;
   }
@@ -142,7 +142,7 @@ function tickMousetrap(h, dt, env) {
   if (h.time > 1e-8) return;
   if (h.phase === 'warn') {
     h.phase = 'snap'; h.time = MOUSETRAP_SNAP;
-    tone(245, 68, 0.075, 'square', 0.13);
+    if (h.y >= env.camY && h.y < env.camY+worldView.height-BAND_H) trapSound.snap();
     if (onBait && !env.invuln) return trapEvent(h, false, h.x, h.y - 10);
   } else {
     h.phase = 'spent';
@@ -260,6 +260,7 @@ function tickBiomeTrap(h, dt, env) {
     return;
   }
   const screenY = h.y - env.camY;
+  const visible = screenY >= 0 && screenY < worldView.height-BAND_H;
   if (ball.onPlatform !== null && screenY >= 18 && screenY <= worldView.height - BAND_H) h.seen = true;
   // The pepper is a visible pickup-sized prop, so touching it can light the fuse even in midair.
   if (!h.seen && h.type !== 'pepper') return;
@@ -289,7 +290,7 @@ function tickBiomeTrap(h, dt, env) {
       h.warnDuration = h.firstPour ? FIRST_POUR_WARN : TRAP_WARN[h.type];
       h.time = h.warnDuration;
       if (h.firstPour) h.firstPour = false;
-      if (screenY >= 0 && screenY < worldView.height - BAND_H) {
+      if (visible) {
         duckMusic();
         biomeTell[h.type]?.();
       }
@@ -300,6 +301,7 @@ function tickBiomeTrap(h, dt, env) {
     h.time -= dt;
     if (h.time > 0) return;
     h.phase = 'active'; h.time = 0;
+    if (visible && ['steam','brew','pepper','smoke'].includes(h.type)) trapSound[h.type]();
   }
   h.time += dt;
   const r = ball.r;
@@ -320,7 +322,9 @@ function tickBiomeTrap(h, dt, env) {
     }
     case 'flour': {
       const floor=h.limit-h.y-8;
+      const wasFalling=h.drop<floor;
       h.drop=Math.min(floor,540*h.time*h.time);
+      if (wasFalling && h.drop===floor && h.limit >= env.camY && h.limit < env.camY+worldView.height-BAND_H) trapSound.flour();
       if (h.time>.99) { h.phase='cool'; h.time=2.8; h.hit=false; return; }
       const y=h.y+h.drop-9;
       if (h.drop<floor && !h.hit && (env.berserk || !env.invuln) && Math.hypot(ball.x-h.x,ball.y-y)<r+13) {
@@ -342,7 +346,10 @@ function tickBiomeTrap(h, dt, env) {
     case 'icicle': {
       h.drop = Math.min(h.limit - h.y, 640 * h.time * h.time);
       const y = h.y + h.drop;
-      if (y >= h.limit) { h.phase = 'cool'; h.time = 3.2; }
+      if (y >= h.limit) {
+        h.phase = 'cool'; h.time = 3.2;
+        if (y >= env.camY && y < env.camY+worldView.height-BAND_H) trapSound.icicle();
+      }
       if (Math.abs(ball.x - h.x) < r + 7 && Math.abs(ball.y - y + 16) < r + 15)
         return trapEvent(h, env.berserk, h.x, y);
       break;

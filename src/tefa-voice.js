@@ -17,7 +17,7 @@ function renderTefaLine(ac,out,at,cue,pitchScale=1) {
     source.frequency.setValueAtTime(from*pitchScale,start);
     source.frequency.exponentialRampToValueAtTime(to*pitchScale,start+duration*.78);
     source.frequency.exponentialRampToValueAtTime(to*pitchScale*.97,end);
-    const mouth=envelope(ac,out,start,.021,duration,.38,false);
+    const mouth=envelope(ac,out,start,.021,duration,.49,false);
     for (const [index,amp] of [.95,.48,.18].entries()) {
       const filter=ac.createBiquadFilter(), level=ac.createGain();
       filter.type='bandpass'; filter.Q.value=[3.5,5,7][index]; level.gain.value=amp;
@@ -43,8 +43,10 @@ function tefaVoice(cue) {
   renderTefaLine(ac,bus,now,cue,[1,.945,1.055,.98][voiceTake++ % 4]);
   tefaSpeech={bus,end:now+last[0]+last[1]};
   quietVoiceUntil=now+(quiet?.4:.8);
-  if (quiet) nextQuietCue[cue]=now+(cue==='jump'?2.8:2.1);
-  else duckMusic();
+  if (quiet) {
+    nextQuietCue[cue]=now+(cue==='jump'?2.8:2.1);
+    duckMusic(.51,.15);
+  } else duckMusic(.32,last[0]+last[1]);
 }
 function landingSound(surface, speed) {
   const ac=audio(); if (!ac) return;

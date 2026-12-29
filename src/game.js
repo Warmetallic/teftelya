@@ -127,11 +127,12 @@ function eat(it) {
   const gain = awardFoodCoins(it.kind);
   ball.mouth = 1; pulse(140);
   burst(it.x, it.y, FOOD_COLOR[it.kind], 12, 260, 0.5, 5); popText(it.x, it.y - 20, '+' + gain, '#ffe08a', isBerserk());
-  sfx.eat(); onPower(powerAdd(ball.onPlatform === null ? 2 : 1)); flyStreakAdd(1); // еда, пойманная в полёте, заряжает вдвое
+  sfx.eat(it.kind); onPower(powerAdd(ball.onPlatform === null ? 2 : 1)); flyStreakAdd(1); // еда, пойманная в полёте, заряжает вдвое
 }
 // урон n кусков с точки (fx, fy); false — урон не прошёл (неуязвимость, берсерк, god)
 function damage(n, reason, fx, fy) {
   if (god || run.invuln > 0 || isBerserk() || !ball.alive) return false;
+  if (reason==='fork') trapSound.fork();
   if (run.shield) {
     run.shield = false; run.invuln = INVULN_HIT;
     burst(ball.x,ball.y,PICKUP_COLORS.sauce,16,220,.4,4);
@@ -221,6 +222,9 @@ function updateRun(dt) {
     const side=ball.x<ball.r ? 1 : -1;
     ball.x=side===1 ? ball.r : W-ball.r;
     const rough=!isBerserk() && graterAtWall(tower.hazards,side,ball.y,ball.r);
+    if (rough && Math.abs(ball.vx)>80 && run.time >= (rough.nextScrape || 0)) {
+      trapSound.grater(); rough.nextScrape=run.time+.4;
+    }
     ball.vx=rough ? 0 : side*Math.abs(ball.vx)*.6;
   }
   for (const e of updatePlatforms(dt, tower.platforms, tp)) {
@@ -254,11 +258,11 @@ function updateRun(dt) {
   for (const e of hev) {
     if (e.type === 'hit') {
       const tookDamage = damage(1, e.reason, e.x, e.y);
-      if (tookDamage && e.reason === 'rat') fleeAfterBite(e.h);
+      if (tookDamage && e.reason === 'rat') { trapSound.rat(); fleeAfterBite(e.h); }
     }
     else if (e.type === 'flyGaveUp') { onPower(powerAdd(3)); flyStreakAdd(3); popText(e.h.x, e.h.y, T('flyGone'), 'rgba(255,255,255,0.7)'); }
-    else if (e.type === 'eaten') { const gain = awardFoodCoins('meat'); heal(1); burst(e.x, e.y, e.what === 'fly' ? '#2b2b2b' : '#ff9a2a', 10, 200, 0.4, 3); popText(e.x, e.y, '+' + gain, '#ffe08a', true); sfx.eat(); }
-    else if (e.type === 'smash') { if (ball.tape === e.h) ball.tape = null; run.runCoins += 2; burst(e.x, e.y, '#ddd', 14, 300, 0.5, 4); sfx.hit(); }
+    else if (e.type === 'eaten') { const gain = awardFoodCoins('meat'); heal(1); burst(e.x, e.y, e.what === 'fly' ? '#2b2b2b' : '#ff9a2a', 10, 200, 0.4, 3); popText(e.x, e.y, '+' + gain, '#ffe08a', true); sfx.eat(e.what); }
+    else if (e.type === 'smash') { if (ball.tape === e.h) ball.tape = null; run.runCoins += 2; burst(e.x, e.y, '#ddd', 14, 300, 0.5, 4); sfx.smash(); }
     if (!ball.alive) return;
   }
   for (const it of tower.items) {

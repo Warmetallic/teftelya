@@ -8,6 +8,7 @@ let flies = []; // мухи живут отдельно от раскладки 
 function flyChase() { return Math.max(FLY_CHASE_MIN, FLY_CHASE - 0.3 * ((save.up && save.up.repel) || 0)); }
 function spawnFly(fromLeft) {
   const left = fromLeft === undefined ? Math.random() < 0.5 : fromLeft;
+  trapSound.fly();
   flies.push({ type: 'fly', x: left ? -30 : W + 30, y: ball.y - 100, side: left ? -1 : 1, warnT: FLY_WARN, chaseT: 0, phase: Math.random() * 6.28, gone: false });
 }
 function resetFlies() { flies = []; }
@@ -73,9 +74,9 @@ function updateHazards(dt, hazards, env) {
       const previousPhase=h.phase;
       h.t += dt * tp.speedMul * (tp.effects?.sharp ? 1.15 : 1); h.phase = knifePhase(h.t).phase;
       const ky = knifeY(h);
-      if (h.board != null && previousPhase!=='wind' && h.phase==='wind' &&
-          ky >= env.camY && ky < env.camY+worldView.height-BAND_H && Math.abs(h.y-ball.y)<300) {
-        duckMusic(); biomeTell.knife();
+      if (h.phase!==previousPhase && ky >= env.camY && ky < env.camY+worldView.height-BAND_H && Math.abs(h.y-ball.y)<300) {
+        if (h.phase==='wind') { duckMusic(); biomeTell.knife(); }
+        if (h.phase==='strike') trapSound.knife();
       }
       if (h.phase === 'strike' && Math.abs(ball.x - h.x) < R + 8 && Math.abs(ball.y - (ky + 40)) < R + 40) {
         if (env.berserk) { h.gone = true; ev.push({ type: 'smash', h, x: h.x, y: ky }); } else ev.push({ type: 'hit', reason: 'knife', x: h.x, y: ky });
@@ -105,6 +106,7 @@ function updatePours(dt, env) {
   const ev = [], N = env.tp.N;
   if (env.grounded !== false) pourT -= dt;
   if (pourT <= 0) { // столб рядом с Тефой или чуть впереди по ходу; с башни 6 иногда второй налив через 0.4 с в другом столбе
+    trapSound.oil();
     startPour(ball.x + ball.vx * 0.3 + (Math.random() * 200 - 100));
     if (N >= 6 && Math.random() < 0.3) startPour(ball.x + (Math.random() < 0.5 ? -1 : 1) * (120 + Math.random() * 80), 0.4);
     pourT = pourInterval(N) + (Math.random() * 2 - 1);

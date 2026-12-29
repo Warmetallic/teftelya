@@ -202,12 +202,18 @@ function musicBus(ac, destination) {
   return {seats,output};
 }
 let playingMusic = null;
-function duckMusic() {
+function duckMusic(level = .32, hold = .20) {
   if (!playingMusic || audioMuted || !soundEnabled) return;
   const gain=playingMusic.bus.output.gain, now=AC.currentTime;
+  if (now<playingMusic.duckUntil) {
+    level=Math.min(level,playingMusic.duckLevel);
+    hold=Math.max(hold,playingMusic.duckUntil-now);
+  }
+  playingMusic.duckLevel=level;
+  playingMusic.duckUntil=now+hold;
   gain.cancelScheduledValues(now);
-  gain.setTargetAtTime(.32,now,.018);
-  gain.setTargetAtTime(.74,now+.20,.12);
+  gain.setTargetAtTime(level,now,.018);
+  gain.setTargetAtTime(.74,playingMusic.duckUntil,.12);
 }
 function updateMusic(theme) {
   if (playingMusic && playingMusic.theme !== theme) {

@@ -85,9 +85,15 @@ async function testPhone(name,url,bot,language) {
     if (language==='ru') {
       // Instrument recordings are mono at 22050 Hz. The game synthesizes foley separately.
       await page.evaluate(()=>{
-        window.scoreNotes=0;
+        window.scoreNotes=0; window.voiceNotes=0; window.foleyNotes=0;
+        const startOscillator=OscillatorNode.prototype.start;
+        OscillatorNode.prototype.start=function(...args) {
+          if (this.type==='sawtooth') window.voiceNotes++;
+          return startOscillator.apply(this,args);
+        };
         const start=AudioBufferSourceNode.prototype.start;
         AudioBufferSourceNode.prototype.start=function(...args) {
+          if (this.loop) window.foleyNotes++;
           if (!this.loop && this.buffer?.sampleRate===22050) {
             window.scoreNotes++; window.scoreContext=this.context;
           }
@@ -96,6 +102,12 @@ async function testPhone(name,url,bot,language) {
       });
       await tapButton('play');
       await page.waitForFunction(()=>window.scoreNotes>=5 && scoreContext.state==='running');
+      const jumpAudio=await page.evaluate(()=>{
+        const w=__dbg.worldView;
+        return {x:w.offX+150*w.scale,y:w.offY+(w.height-65)*w.scale,voice:voiceNotes,foley:foleyNotes};
+      });
+      await page.touchscreen.tap(jumpAudio.x,jumpAudio.y);
+      await page.waitForFunction(before=>voiceNotes>before.voice && foleyNotes>before.foley && __dbg.ball.onPlatform===null,jumpAudio);
       await page.touchscreen.tap(device.viewport.width/2,await page.evaluate(()=>__dbg.worldView.offY+33*__dbg.worldView.scale));
       await page.waitForFunction(()=>__dbg.awaitTap && scoreContext.state==='suspended');
       await tapButton('pauseMenu');

@@ -57,6 +57,7 @@ function tickWorkshopTrap(h, dt, env) {
     if (ball.onPlatform === null || y < 45 || y > worldView.height-BAND_H || Math.abs(ball.y-h.y) > 290) return;
     h.phase = h.type === 'tape' ? 'ready' : 'warn'; h.time = 0;
     if (h.type === 'burner') tone(210, 480, .17, 'triangle', .08);
+    if (h.type === 'mallet') trapSound.chain();
     return;
   }
   if (h.type === 'tape') {
@@ -64,7 +65,7 @@ function tickWorkshopTrap(h, dt, env) {
     if (env.berserk) return trapEvent(h,true,ball.x,ball.y);
     if (!ball.tape && !env.invuln) {
       ball.tape = h; ball.vx = 0; ball.vy = 0;
-      tone(360,175,.12,'triangle',.07);
+      trapSound.tape();
     }
     return;
   }
@@ -75,7 +76,10 @@ function tickWorkshopTrap(h, dt, env) {
     h.time = Math.max(0,h.time-cycle[h.phase]);
     h.phase = h.phase === 'warn' ? 'active' : 'cool';
     h.hit = false;
-    if (h.phase === 'active' && h.type === 'mallet') tone(142,53,.12,'triangle',.12);
+    if (h.phase === 'active' && h.y >= env.camY && h.y < env.camY+worldView.height-BAND_H) {
+      if (h.type === 'mallet') trapSound.mallet();
+      else trapSound.steam();
+    }
   }
   if (h.phase !== 'active' || (env.invuln && !env.berserk) || (h.hit && !env.berserk)) return;
   if (h.type === 'burner') {
