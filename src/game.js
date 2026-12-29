@@ -145,7 +145,7 @@ function damage(n, reason, fx, fy) {
   jumpOwner = null;
   ball.mass -= n; powerHit(); run.invuln = INVULN_HIT;
   loseMeat(fx, fy, n * 2); jolt(fx, fy, 260); camShake = 10; sfx.hit();
-  if (ball.mass > 0) tefaVoice('hurt');
+  if (ball.mass > 0) duckMusic(.51,.21);
   ball.vy = Math.min(ball.vy, -260); ball.vx = (ball.x < fx ? -1 : 1) * 200; ball.onPlatform = null;
   if (ball.mass <= 0) { ball.mass = 0; die(reason); } else popText(ball.x, ball.y - ball.r - 10, T('die.' + reason), '#ff7a6b', true);
   return true;

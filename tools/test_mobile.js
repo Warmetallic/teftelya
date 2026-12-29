@@ -85,14 +85,13 @@ async function testPhone(name,url,bot,language) {
     if (language==='ru') {
       // Instrument recordings are mono at 22050 Hz. The game synthesizes foley separately.
       await page.evaluate(()=>{
-        window.scoreNotes=0; window.voiceNotes=0; window.foleyNotes=0;
+        window.scoreNotes=0; window.foleyNotes=0; window.unexpectedSamples=[];
         const start=AudioBufferSourceNode.prototype.start;
         AudioBufferSourceNode.prototype.start=function(...args) {
           if (this.loop) window.foleyNotes++;
-          if (!this.loop && this.buffer?.sampleRate===24000) window.voiceNotes++;
-          if (!this.loop && this.buffer?.sampleRate===22050) {
+          else if (this.buffer?.sampleRate===22050) {
             window.scoreNotes++; window.scoreContext=this.context;
-          }
+          } else window.unexpectedSamples.push(this.buffer?.sampleRate);
           return start.apply(this,args);
         };
       });
@@ -100,10 +99,11 @@ async function testPhone(name,url,bot,language) {
       await page.waitForFunction(()=>window.scoreNotes>=5 && scoreContext.state==='running');
       const jumpAudio=await page.evaluate(()=>{
         const w=__dbg.worldView;
-        return {x:w.offX+150*w.scale,y:w.offY+(w.height-65)*w.scale,voice:voiceNotes,foley:foleyNotes};
+        return {x:w.offX+150*w.scale,y:w.offY+(w.height-65)*w.scale,foley:foleyNotes};
       });
       await page.touchscreen.tap(jumpAudio.x,jumpAudio.y);
-      await page.waitForFunction(before=>voiceNotes>before.voice && foleyNotes>before.foley && __dbg.ball.onPlatform===null,jumpAudio);
+      await page.waitForFunction(before=>foleyNotes>before.foley && __dbg.ball.onPlatform===null,jumpAudio);
+      assert.deepEqual(await page.evaluate(()=>unexpectedSamples),[], 'Only instruments and synthesized effects should play on jump');
       await page.touchscreen.tap(device.viewport.width/2,await page.evaluate(()=>__dbg.worldView.offY+33*__dbg.worldView.scale));
       await page.waitForFunction(()=>__dbg.awaitTap && scoreContext.state==='suspended');
       await tapButton('pauseMenu');

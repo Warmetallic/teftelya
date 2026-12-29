@@ -1,11 +1,8 @@
 // Loaded into an isolated copy of the game by render_audio.js. Schedule actions on
-// the audio clock so voice priorities, rests and music ducking match a real run.
+// the audio clock so trap warnings and music ducking match a real run.
 async function renderSoundScene(name, rate) {
   let cues, seconds;
-  if (name==='tefa-voice') {
-    cues=['jump','yum','hurt','fall','power','win'].map((cue,i)=>[.12+i*.92,()=>tefaVoice(cue)]);
-    seconds=5.6;
-  } else if (name==='two-rooms') {
+  if (name==='two-rooms') {
     // Match the action and impact speed to compare the sound of the two rooms.
     cues=[];
     for (const [offset,surface,hazard] of [[0,'shelf','icicle'],[4.4,'dough','flour']]) {
@@ -17,8 +14,8 @@ async function renderSoundScene(name, rate) {
     seconds=8.5;
   } else if (name==='tefa-and-effects') {
     const effects=[
-      ()=>sfx.jump(4), ()=>landingSound('plate',610), ()=>sfx.eat('ketchup'),
-      ()=>{sfx.hit(); tefaVoice('hurt');}, ()=>sfx.die(), ()=>sfx.checkpoint(), ()=>sfx.big(), ()=>sfx.finish(),
+      ()=>sfx.jump(4), ()=>sfx.jump(4,'air'), ()=>sfx.jump(4,'spring'), ()=>landingSound('plate',610), ()=>sfx.eat('ketchup'),
+      sfx.hit, sfx.die, sfx.checkpoint, sfx.big, sfx.finish, sfx.examSkin,
       ()=>landingSound('shelf',600), ()=>landingSound('dough',600), ()=>sfx.crumble(),
       ()=>sfx.eat('pasta'), ()=>sfx.eat('meat'), pickupSound.sauce, pickupSound.parsley,
       trapSound.chain, trapSound.spring, trapSound.snap, biomeTell.knife, trapSound.knife,
@@ -27,37 +24,37 @@ async function renderSoundScene(name, rate) {
     ];
     cues=effects.map((play,i)=>[.1+i*.78,play]);
     seconds=cues.length*.78;
-  } else {
+  } else if (name==='tower-with-effects') {
+    // Keep the five jumps, impact and finish aligned with the selected fourth audition.
     startTower(MOUSETRAP_TOWER); state='play';
     const trap=tower.hazards.find(h=>h.type==='mousetrap');
     const shelf=platformById(tower.platforms,trap.host);
     const env={camY:shelf.y-worldView.height*.55,tp:tower.tp,invuln:0,berserk:false};
-    const jump=()=>jumpTo(ball.x+30,ball.y-135);
+    const jump=()=>{if (!jumpTo(ball.x+30,ball.y-135)) throw Error('Expected Tefa to jump');};
+    const land=speed=>{const p=tower.platforms[0]; landOn(p); onLand(p,speed);};
     cues=[
-      [.50,jump],
-      [1.13,()=>{const p=tower.platforms[0]; landOn(p); onLand(p,515);}],
-      [1.76,()=>eat(tower.items.find(it=>it.kind==='pasta'))],
-      [2.67,()=>collectPickup(tower.pickups.find(p=>p.kind==='parsley'))],
-      [3.45,jump],
-      [4.08,()=>{ball.x=trap.x; landOn(shelf); onLand(shelf,565); tickMousetrap(trap,0,env);}],
-      [4.08+MOUSETRAP_WARN,()=>{
+      [.50,jump],[.91,jump],[1.49,()=>land(515)],
+      [2.13,()=>eat(tower.items.find(it=>it.kind==='pasta'))],
+      [2.95,jump],[3.55,()=>land(570)],[4.29,jump],
+      [4.96,()=>{ball.x=trap.x; landOn(shelf); onLand(shelf,565); tickMousetrap(trap,0,env);}],
+      [4.96+MOUSETRAP_WARN,()=>{
         const event=tickMousetrap(trap,MOUSETRAP_WARN,env);
         if (!event || !damage(1,event.reason,event.x,event.y)) throw Error('Expected the spring to hit Tefa');
       }],
-      [5.65,()=>collectPickup(tower.pickups.find(p=>p.kind==='sauce'))],
-      [6.79,()=>{damage(1,'icicle',ball.x,ball.y); if (run.shield) throw Error('Shield did not break');}],
-      [7.85,()=>reachCheckpoint(tower.platforms.find(p=>p.cp===1))],
-      [9.05,()=>{finishTower(); updateMusic(null);}],
+      [6.40,()=>collectPickup(tower.pickups.find(p=>p.kind==='sauce'))],
+      [7.15,()=>{damage(1,'icicle',ball.x,ball.y); if (run.shield) throw Error('Shield did not break');}],
+      [7.95,()=>reachCheckpoint(tower.platforms.find(p=>p.cp===1))],
+      [8.79,sfx.big],[9.48,jump],[10.10,()=>land(520)],
+      [10.82,()=>{finishTower(); updateMusic(null);}],
     ];
-    seconds=10;
-  }
+    seconds=12.25;
+  } else throw Error('Unknown sound scene: '+name);
   const ctx=AC=new OfflineAudioContext(2,Math.round(seconds*rate),rate);
-  tefaSpeech=null; quietVoiceUntil=0; nextBite=false; nextQuietCue.jump=0; nextQuietCue.yum=0;
   if (name==='tower-with-effects') {
     const bus=musicBus(ctx,ctx.destination);
     playingMusic={bus,theme:tower.tp.theme};
     for (const e of arrangeMusic(tower.tp.theme).events) {
-      if (e.time>=9.05) break;
+      if (e.time>=cues.at(-1)[0]) break;
       playScoreNote(ctx,bus,e.time,e);
     }
   }

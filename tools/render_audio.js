@@ -1,4 +1,4 @@
-// Render the in-game instruments and reactions with Chromium's offline Web Audio engine.
+// Render the in-game instruments and effects with Chromium's offline Web Audio engine.
 // Output is a listening copy; the game plays the same score directly, without downloads.
 const fs = require('node:fs');
 const path = require('node:path');
@@ -22,7 +22,7 @@ async function main() {
     await page.goto(pathToFileURL(path.join(root,'index.html')).href);
     await page.addScriptTag({path:path.join(root,'tools','audio-scenes.js')});
     const themes=await page.evaluate(()=>Object.keys(BIOME_SCORES));
-    const scenes=['tefa-voice','tefa-and-effects','tower-with-effects','two-rooms'];
+    const scenes=['tefa-and-effects','tower-with-effects','two-rooms'];
     const excerpts=[], playlist=['#EXTM3U'];
     for (const theme of [...themes,...scenes]) {
       const encoded=await page.evaluate(async theme=>{

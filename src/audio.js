@@ -17,7 +17,7 @@ function audio() {
 function muteAudio() { audioMuted = true; syncAudio(); }
 function unmuteAudio() { audioMuted = false; syncAudio(); }
 function setSound(enabled) { soundEnabled = enabled; syncAudio(); }
-// Both the instrument and voice banks contain small, mono PCM16 LE samples.
+// The instrument bank contains mono PCM16 LE samples.
 function decodeMonoPCM(ac, encoded, rate) {
   const bytes=atob(encoded), buffer=ac.createBuffer(1,bytes.length/2,rate);
   const channel=buffer.getChannelData(0);
@@ -54,7 +54,6 @@ const biomeTell = {
   brew() { tone(660,654,.19,'sine',.10); tone(994,974,.11,'sine',.045); },
   smoke() { rustle(1080,.33,.23); tone(200,145,.12,'triangle',.08); tone(124,85,.19,'triangle',.07,.10); },
 };
-// A contact sound plays even when the character is taking a breath between reactions.
 function foodSound(kind) {
   switch (kind) {
     case 'ketchup':
@@ -66,7 +65,6 @@ function foodSound(kind) {
     default:
       rustle(1120,.10,.27); tone(295,125,.09,'triangle',.14);
   }
-  tefaVoice('yum');
 }
 const pickupSound = {
   sauce() {
@@ -119,22 +117,35 @@ function jumpSound(mass, kind='ground') {
     rustle(820,.065,spring?.22:.15);
     tone(185-mass*4,spring?365:240-mass*5,spring?.14:.085,'sine',spring?.12:.09);
   }
-  tefaVoice('jump',kind);
+}
+function landingSound(surface, speed) {
+  const ac=audio(); if (!ac) return;
+  const at=ac.currentTime, out=ac.destination, impact=Math.min(1,speed/620);
+  resonantTap(ac,out,at,118,53,.12,.17*impact);
+  if (surface==='dough' || surface==='gum' || surface==='cheese') {
+    resonantTap(ac,out,at+.018,310,149,.086,.12*impact);
+  } else if (surface==='board') {
+    noiseTap(ac,out,at,870,1.1,.07,.29*impact);
+  } else {
+    const glass=surface==='shelf', metal=['tray','pan','toaster','spatula','damper'].includes(surface);
+    const ring=glass?1340:metal?660:970;
+    resonantTap(ac,out,at,ring,ring*.994,metal?.18:.12,.080*impact);
+    resonantTap(ac,out,at,ring*2.37,ring*2.36,.065,.028*impact);
+  }
 }
 const sfx = {
   jump: jumpSound,
   eat: foodSound,
-  big: () => { tone(150,82,.27,'triangle',.20); tone(350,830,.18,'triangle',.09); tefaVoice('power'); },
+  big: () => { tone(150,82,.27,'triangle',.20); tone(350,830,.18,'triangle',.09); },
   checkpoint: () => { tone(587,587,.16,'sine',.13); tone(880,880,.29,'sine',.12,.11); },
-  finish: () => { tone(392,392,.16,'triangle',.10); tone(494,494,.17,'triangle',.09,.12); tone(587,587,.35,'triangle',.10,.25); tefaVoice('win'); },
+  finish: () => { tone(392,392,.16,'triangle',.10); tone(494,494,.17,'triangle',.09,.12); tone(587,587,.35,'triangle',.10,.25); },
   crumble: () => { rustle(1450,.13,.32); tone(180,110,.07,'triangle',.07); },
   examSkin: () => {
     for (const [i,f] of [523.25,659.25,783.99,1046.5].entries()) tone(f,f*.998,i===3?.32:.16,'triangle',.13,i*.085);
-    tefaVoice('win');
   },
   hit: () => { rustle(940,.095,.32); tone(182,66,.15,'triangle',.18); },
   smash: () => { trapSound.snap(); rustle(1240,.17,.24,.055); },
-  die: () => { tone(213,73,.42,'triangle',.10); tefaVoice('fall'); },
+  die: () => { tone(213,73,.42,'triangle',.10); },
   buy:  () => { tone(600, 900, 0.08, 'triangle', 0.18); tone(900, 1300, 0.1, 'triangle', 0.15); },
 };
 expose({ tone, muteAudio, unmuteAudio, setSound, get soundEnabled() { return soundEnabled; }, get audioMuted() { return audioMuted; } });
