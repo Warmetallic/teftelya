@@ -11,7 +11,7 @@ function syncAudio() {
 function audio() {
   if (audioMuted || !soundEnabled) return null;
   if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch { return null; } }
-  if (AC.state === 'suspended') syncAudio();
+  if (AC.state === 'suspended' || AC.state === 'interrupted') syncAudio();
   return AC;
 }
 function muteAudio() { audioMuted = true; syncAudio(); }
@@ -146,6 +146,8 @@ const sfx = {
   hit: () => { rustle(940,.095,.32); tone(182,66,.15,'triangle',.18); },
   smash: () => { trapSound.snap(); rustle(1240,.17,.24,.055); },
   die: () => { tone(213,73,.42,'triangle',.10); },
+  select: () => { tone(530,295,.055,'sine',.10); tone(1040,760,.032,'sine',.035); },
+  dress: () => { rustle(1850,.12,.19); tone(315,580,.09,'sine',.095,.035); },
   buy:  () => { tone(600, 900, 0.08, 'triangle', 0.18); tone(900, 1300, 0.1, 'triangle', 0.15); },
 };
 expose({ tone, muteAudio, unmuteAudio, setSound, get soundEnabled() { return soundEnabled; }, get audioMuted() { return audioMuted; } });

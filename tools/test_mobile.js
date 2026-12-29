@@ -85,7 +85,12 @@ async function testPhone(name,url,bot,language) {
     if (language==='ru') {
       // Instrument recordings are mono at 22050 Hz. The game synthesizes foley separately.
       await page.evaluate(()=>{
-        window.scoreNotes=0; window.foleyNotes=0; window.unexpectedSamples=[];
+        window.scoreNotes=0; window.foleyNotes=0; window.unexpectedSamples=[]; window.uiTaps=0;
+        const oscillatorStart=OscillatorNode.prototype.start;
+        OscillatorNode.prototype.start=function(...args) {
+          window.uiTaps++;
+          return oscillatorStart.apply(this,args);
+        };
         const start=AudioBufferSourceNode.prototype.start;
         AudioBufferSourceNode.prototype.start=function(...args) {
           if (this.loop) window.foleyNotes++;
@@ -95,8 +100,16 @@ async function testPhone(name,url,bot,language) {
           return start.apply(this,args);
         };
       });
+      await tapButton('shop');
+      await page.waitForFunction(()=>window.scoreNotes>0 && scoreContext.state==='running');
+      await tapButton('shopLooks');
+      const taps=await page.evaluate(()=>uiTaps);
+      await tapButton('offer_cherry');
+      assert.ok(await page.evaluate(before=>uiTaps>before,taps),'Accessory selection should sound before purchase');
+      await tapButton('backTitle');
+      const shopNotes=await page.evaluate(()=>scoreNotes);
       await tapButton('play');
-      await page.waitForFunction(()=>window.scoreNotes>=5 && scoreContext.state==='running');
+      await page.waitForFunction(n=>window.scoreNotes>=n+5 && scoreContext.state==='running',shopNotes);
       const jumpAudio=await page.evaluate(()=>{
         const w=__dbg.worldView;
         return {x:w.offX+150*w.scale,y:w.offY+(w.height-65)*w.scale,foley:foleyNotes};

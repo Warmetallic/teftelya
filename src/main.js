@@ -135,6 +135,7 @@ function onTap(x, y) {
   }
   if ((state === 'dead' || state === 'finish') && tGame < 0.6) return;
   const b = hitButton(x, y); if (!b) return;
+  const previousSkin = save.skin;
   if (b.id === 'play' && runInMenu) {
     runInMenu = false;
     state = 'play';
@@ -174,6 +175,8 @@ function onTap(x, y) {
   else if (b.id === 'backTitle') state='title';
   else if (b.id === 'backFinish') state='finish';
   else if (b.id === 'journalUp' || b.id === 'journalDown') scrollJournal(b.id==='journalUp'?-1:1);
+  if (save.skin !== previousSkin) sfx.dress();
+  else if ((state==='shop' || state==='wardrobe') && b.id!=='buy') sfx.select();
   clearButtons();
 }
 let journalTouch=null;
@@ -203,6 +206,8 @@ cv.addEventListener('pointermove',e=>{
   if(rows) {scrollJournal(rows);journalTouch.y-=rows*29;}
 });
 for(const end of ['pointerup','pointercancel','lostpointercapture']) cv.addEventListener(end,e=>{
+  // Some touch browsers first allow audio at release. Don't replay the action.
+  if (end==='pointerup' && e.pointerType==='touch' && AC && AC.state!=='running') audio();
   if (steeringTouch && steeringTouch.id === e.pointerId) {
     releaseJump(e.pointerId);
     steeringTouch = null; touchAxis = 0;
@@ -261,7 +266,8 @@ function frame(now) {
   const dt = Math.min(0.033, Math.max(0, (now - last) / 1000)); last = now;
   if (booted) {
     if (!paused && !awaitTap && !adBusy && !runInMenu) { update(dt); sessionT += dt; }
-    updateMusic(state === 'play' ? tower.tp.theme : null);
+    if (state==='shop' || state==='wardrobe') updateMusic('kitchen',.46);
+    else updateMusic(state === 'play' ? tower.tp.theme : null);
     draw();
   } else loadingScreen();
   requestAnimationFrame(frame);

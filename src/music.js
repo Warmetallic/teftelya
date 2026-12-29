@@ -177,8 +177,9 @@ function playScoreNote(ac,bus,at,{instrument,pitch,volume,duration,seat}) {
   source.connect(gain).connect(bus.seats[seat]);
   source.start(at); source.stop(end);
 }
-function musicBus(ac, destination) {
-  const input=ac.createGain(), output=ac.createGain(), seats={}; output.gain.value=.74;
+const GAME_MUSIC_LEVEL=.74;
+function musicBus(ac, destination, level=GAME_MUSIC_LEVEL) {
+  const input=ac.createGain(), output=ac.createGain(), seats={}; output.gain.value=level;
   input.connect(output).connect(destination);
   for (const [name,pan] of Object.entries({bass:0,melody:.07,picking:-.25,answer:.27,drum:-.12})) {
     if (ac.createStereoPanner) {
@@ -193,7 +194,7 @@ function musicBus(ac, destination) {
     delay.delayTime.value=seconds; gain.gain.value=level;
     walls.connect(delay).connect(gain).connect(output);
   }
-  return {seats,output};
+  return {seats,output,level};
 }
 let playingMusic = null;
 function duckMusic(level = .32, hold = .20) {
@@ -207,10 +208,10 @@ function duckMusic(level = .32, hold = .20) {
   playingMusic.duckUntil=now+hold;
   gain.cancelScheduledValues(now);
   gain.setTargetAtTime(level,now,.018);
-  gain.setTargetAtTime(.74,playingMusic.duckUntil,.12);
+  gain.setTargetAtTime(playingMusic.bus.level,playingMusic.duckUntil,.12);
 }
-function updateMusic(theme) {
-  if (playingMusic && playingMusic.theme !== theme) {
+function updateMusic(theme,level=GAME_MUSIC_LEVEL) {
+  if (playingMusic && (playingMusic.theme !== theme || playingMusic.bus.level !== level)) {
     const output=playingMusic.bus.output;
     if (AC.state==='running') {
       output.gain.cancelScheduledValues(AC.currentTime);
@@ -222,7 +223,7 @@ function updateMusic(theme) {
   if (!theme || !AC || !soundEnabled || audioMuted || AC.state!=='running') return;
   if (typeof TAVERN_SAMPLES==='undefined') return;
   const now=AC.currentTime;
-  if (!playingMusic) playingMusic={theme, score:arrangeMusic(theme), bus:musicBus(AC, AC.destination), start:now+.025, index:0};
+  if (!playingMusic) playingMusic={theme, score:arrangeMusic(theme), bus:musicBus(AC, AC.destination, level), start:now+.025, index:0};
   const track=playingMusic, {events,duration}=track.score;
   if (now-track.start>=duration) {track.start+=Math.floor((now-track.start)/duration)*duration;track.index=0;}
   while (track.start + events[track.index].time < now+.18) {
