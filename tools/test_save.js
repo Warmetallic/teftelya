@@ -43,6 +43,26 @@ const ctx = new Proxy({}, { get: (t, k) => /Gradient$/.test(k) ? () => ({ addCol
   }
   const first = await openWorld(0xffffffff);
   const firstSave = first.snapshot(), layout = first.tower;
+  // Старая копия может хранить надетую вещь только в skin. При смене образа на другом
+  // устройстве она должна остаться в коллекции вместе с покупками и наградами за S.
+  const accessories = ['sprout', 'cherry', 'shades', 'beanie', 'pretzel', 'teacup'];
+  assert.deepStrictEqual(d.SKIN_ORDER.slice(0, 6), ['none', 'chef', 'glasses', 'crown', 'bow', 'mustache']);
+  const legacy = { v: 4, skin: 'crown', skins: ['glasses'], log: { 5: { r: 'S', t: 60 } } };
+  for (const skin of accessories) {
+    const purchase = { ...firstSave, skin, skins: [skin], equipRev: 2, log: { 10: { r: 'S', t: 77 } } };
+    const loaded = await openWorld(42, purchase, legacy);
+    const collection = [skin, 'crown', 'glasses', 'exam_5', 'exam_10'].sort();
+    assert.strictEqual(loaded.save.skin, skin);
+    assert.deepStrictEqual(loaded.snapshot().skins.sort(), collection);
+    const restored = await openWorld(42, null, loaded.snapshot());
+    assert.strictEqual(restored.save.skin, skin);
+    assert.deepStrictEqual(restored.save.skins.slice().sort(), collection);
+    for (const choice of ['glasses', 'exam_5', 'none']) {
+      const recent = d.migrate({ ...legacy, skin: choice, equipRev: 3 });
+      assert.strictEqual(d.mergeSaves(recent, loaded.snapshot()).skin, choice);
+      assert.strictEqual(d.mergeSaves(loaded.snapshot(), recent).skin, choice);
+    }
+  }
   assert.strictEqual(firstSave.worldSeed, 0xffffffff);
   first.die('fall'); first.restartTower();
   assert.deepStrictEqual(first.tower, layout, 'после смерти башня прежняя');

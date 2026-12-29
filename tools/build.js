@@ -10,8 +10,10 @@ const code = files.map(f => {
   if (!fs.existsSync(p)) throw new Error('нет файла ' + p);
   return '// ---- ' + f + ' ----\n' + fs.readFileSync(p, 'utf8').replace(/^'use strict';\r?\n/, '');
 }).join('\n');
-const inline = '<script>\n(() => {\n\'use strict\';\n' + code + '\n})();\n</script>';
-const out = html.replace(m[0], () => inline);
+function bundle(template, source) {
+  return template.replace(m[0], () => '<script>\n(() => {\n\'use strict\';\n' + source + '\n})();\n</script>');
+}
+const out = bundle(html, code);
 fs.mkdirSync(DIST, { recursive: true });
 fs.writeFileSync(path.join(DIST, 'index.html'), out);
 fs.copyFileSync(path.join(ROOT, 'biomes.html'), path.join(DIST, 'biomes.html'));
@@ -20,5 +22,15 @@ fs.rmSync(path.join(DIST, 'assets'), { recursive: true, force: true });
 if (fs.existsSync(path.join(ROOT, 'assets'))) fs.cpSync(path.join(ROOT, 'assets'), path.join(DIST, 'assets'), { recursive: true }); // картинки арта рядом с index.html
 fs.rmSync(path.join(DIST, 'teftelya.zip'), { force: true });
 execSync('cd dist && zip -q -r teftelya.zip index.html biomes.html' + (fs.existsSync(path.join(DIST, 'assets')) ? ' assets' : ''), { cwd: ROOT, stdio: 'inherit' });
+// Отдельная локальная примерочная. В архив площадки входит только обычная игра.
+const sdkTag = '<script src="/sdk.js" async></script>';
+if (!html.includes(sdkTag)) throw new Error('Для примерочной нужен шаблон без SDK');
+const preview = html.replace(sdkTag, '').replace('<title>Тефтеля</title>', '<title>Примерочная Тефы · пробные монеты</title>');
+const previewCode = 'window.__TEFT_CFG = {manualBoot:true};\n' + code + `
+YG.init = async () => {}; // Оставляем локальную заглушку без доступа к хранилищу.
+biomePreview = () => 1;   // Как в галерее биомов, прогресс не читается и не сохраняется.
+startBoot().then(() => { save.earned = 3000; openShop('looks'); });
+`;
+fs.writeFileSync(path.join(DIST, 'shop-preview.html'), bundle(preview, previewCode));
 const kb = f => (fs.statSync(path.join(DIST, f)).size / 1024).toFixed(1) + ' КБ';
 console.log('dist/index.html ' + kb('index.html') + ', dist/teftelya.zip ' + kb('teftelya.zip'));

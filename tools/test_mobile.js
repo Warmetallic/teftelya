@@ -168,6 +168,10 @@ async function testPhone(name,url,bot,language) {
     await tapButton('shop');
     const beforePreview = await wallet();
     await tapButton('shopLooks');
+    await tapButton('offer_beanie');
+    await page.waitForFunction(()=>__dbg.buttons.some(b=>b.id==='offer_teacup'));
+    assert.equal(await wallet(),beforePreview);
+    if(name==='iphone' && language==='ru') await screenshot('hat_preview');
     await tapButton('offer_exam_5');
     await page.waitForFunction(()=>__dbg.buttons.some(b=>b.id==='offer_bow'));
     assert.equal(await page.evaluate(()=>__dbg.buttons.some(b=>b.id==='buy' || b.id==='equipShop')),false);
@@ -213,6 +217,13 @@ async function testPhone(name,url,bot,language) {
         await tapButton('shop'); await tapButton('shopLooks'); await tapButton('offer_glasses');
         await tapButton('buy'); await tapButton('equipShop');
         assert.equal(await wallet(),beforePurchase-220);
+        await tapButton('offer_sprout');await tapButton('buy');await tapButton('equipShop');
+        assert.equal(await wallet(),beforePurchase-270);
+        await tapButton('wardrobe');
+        await page.waitForFunction(()=>__dbg.state==='wardrobe' && __dbg.save.skin==='sprout');
+        if(language==='ru')await screenshot('wardrobe');
+        await tapButton('backShop');await tapButton('offer_glasses');await tapButton('equipShop');
+        assert.equal(await wallet(),beforePurchase-270);
         await tapButton('backFinish');
       }
       if(n<5) await tapButton('next');
@@ -231,7 +242,10 @@ async function testPhone(name,url,bot,language) {
     await ready();
     assert.equal(await wallet(),balance);
     assert.equal(await page.evaluate(()=>__dbg.tower.tp.N),name==='android'?2:6);
-    if (name==='iphone') assert.equal(await page.evaluate(()=>__dbg.save.skin),'glasses');
+    if (name==='iphone') {
+      assert.equal(await page.evaluate(()=>__dbg.save.skin),'glasses');
+      assert.ok(await page.evaluate(()=>__dbg.save.skins.includes('sprout')));
+    }
     assert.deepEqual(errors,[]);
     console.log(name,language,engine.name(),browser.version(),device.viewport,
       'first/reload '+first+'/'+repeat+' ms, tower '+cloud.tower+', checkpoint '+cloud.cp+', coins '+(cloud.earned-cloud.spent));

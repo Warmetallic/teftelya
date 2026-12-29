@@ -6,7 +6,9 @@ const SAVE_VERSION = 6;
 const SAVE_KEY = 'teft_save';
 // null — без потолка (спека v2 §6); nerve («Кураж») ускоряет зарядку шкалы, fury («Запал») — +1 берсерк на башню (спека v2.1.1 §4)
 const UP_MAX = { meat: null, crust: null, appetite: null, spice: null, nerve: 2, grit: 2, repel: 15, charge: 3, fury: 2 };
-const SKIN_ORDER = ['none', 'chef', 'glasses', 'crown', 'bow', 'mustache']; // порядок открытия скинов; каталог — v2.3
+// В сохранениях без equipRev порядок определяет выбор при слиянии. Новые вещи добавляем в конец.
+const SKIN_ORDER = ['none', 'chef', 'glasses', 'crown', 'bow', 'mustache',
+  'sprout', 'cherry', 'shades', 'beanie', 'pretzel', 'teacup'];
 const RANK = ['D', 'C', 'B', 'A', 'S'];
 function _emptyUp() { const o = {}; for (const k of Object.keys(UP_MAX)) o[k] = 0; return o; }
 function coins() { return Math.max(0, save.earned - save.spent); }
@@ -56,6 +58,10 @@ function mergeSaves(a, b) {
   if (rev) {
     o.equipRev=rev;
     o.skin=(a.equipRev===rev ? a : b).skin;
+  }
+  // В старых профилях надетая вещь могла храниться только в skin.
+  for (const id of [a.skin, b.skin]) {
+    if (id !== o.skin && SKIN_ORDER.indexOf(id) > 0 && !o.skins.includes(id)) o.skins.push(id);
   }
   for (const src of [a.log || {}, b.log || {}]) for (const k of Object.keys(src)) {
     const e = src[k], cur = o.log[k];

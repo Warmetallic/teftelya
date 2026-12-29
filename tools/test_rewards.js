@@ -5,6 +5,66 @@ const ctx=new Proxy({},{get:(_,key)=>/Gradient$/.test(key)?()=>({addColorStop:no
 const makeEnv=require('./_env');
 const bot=require('./bot');
 
+async function cosmeticsShelf(lang) {
+  const prices={sprout:50,bow:100,cherry:140,glasses:220,shades:270,mustache:340,beanie:450,pretzel:600,teacup:800};
+  const g=makeEnv(ctx,{width:390,height:548}),d=g.dbg();
+  await g.boot();d.setLang(lang);g.step();
+  const button=id=>d.buttons.find(b=>b.id===id);
+  function tap(id,times=1) {
+    const b=button(id);assert.ok(b,lang+' control: '+id);
+    for(let i=0;i<times;i++) g.tap(d.view.offX+b.x*d.view.scale,d.view.offY+b.y*d.view.scale);
+    g.step();
+  }
+  for(const key of ['collection','takeOff','looksOnly','look.jump','look.last',...Object.keys(prices).map(id=>'skin.'+id)])
+    assert.notEqual(d.T(key),key);
+  assert.equal(d.T('ownedCount',2,9),{ru:'Собрано 2 из 9',en:'2 of 9 collected',tr:'2/9 toplandı'}[lang]);
+
+  tap('shop');tap('shopLooks');
+  for(const id of Object.keys(prices)) assert.ok(button('offer_'+id),lang+' offer: '+id);
+  const strength=d.tefaStrength();
+  const purchased=[];
+  for(const [id,price] of Object.entries(prices)) {
+    const spent=d.save.spent;
+    d.save.earned=spent+price-1;g.step();
+    if(id!=='sprout') tap('offer_'+id); // Росток выбран при первом открытии.
+    assert.ok(!button('buy') && !button('equipShop'),id+' is one coin short');
+    assert.equal(d.coins(),price-1);assert.equal(d.save.skin,'none');
+    d.save.earned++;g.step();
+    assert.equal(d.coins(),price);
+    tap('buy',2); // Повторное нажатие до следующего кадра.
+    purchased.push(id);
+    assert.equal(d.save.spent,spent+price);assert.equal(d.coins(),0);
+    assert.deepEqual(d.save.skins,purchased);assert.equal(d.save.skin,'none');
+    d.save.earned+=price;g.step();
+    tap('offer_'+id);assert.ok(!button('buy'),id+' cannot be bought twice');
+    tap('equipShop');assert.equal(d.save.skin,id);assert.equal(d.tefaStrength(),strength);
+    const worn=d.snapshot();
+    tap('offer_exam_5');
+    assert.ok(!button('buy') && !button('equipShop'));
+    assert.deepEqual(d.snapshot(),worn,'preview keeps the current outfit and wallet');
+    tap('offer_'+id);tap('unequipShop');assert.equal(d.save.skin,'none');
+    assert.equal(d.coins(),price);assert.equal(d.tefaStrength(),strength);
+  }
+  const saved=JSON.parse(g.store.get('teft_save'));
+  assert.deepEqual(saved.skins,purchased);assert.equal(saved.skin,'none');
+  assert.equal(saved.spent,Object.values(prices).reduce((sum,n)=>sum+n,0));
+  const balance=d.coins();
+  tap('wardrobe');tap('skinNext');tap('wearItem_9');
+  assert.equal(d.save.skin,'none','page changes only preview the outfit');
+  tap('wear');assert.equal(d.save.skin,'teacup');
+  tap('skinPrev');tap('wearItem_0');tap('wear');
+  assert.equal(d.save.skin,'none');assert.equal(d.coins(),balance);
+  tap('backShop');assert.equal(d.state,'shop');tap('backTitle');
+  tap('wardrobe');tap('skinNext');tap('wearItem_8');tap('wear');
+  assert.equal(d.save.skin,'pretzel');tap('backTitle');
+  assert.equal(d.state,'title');assert.equal(d.tefaStrength(),strength);
+  const reopened=makeEnv(ctx);
+  reopened.store.set('teft_save',g.store.get('teft_save'));
+  await reopened.boot();
+  assert.equal(reopened.dbg().save.skin,'pretzel');
+  assert.deepEqual(reopened.dbg().save.skins,purchased);
+}
+
 async function finishShopAndReward() {
   let cloud={}, grantReward=false, requests=0;
   const sdk={init:async()=>({
@@ -87,7 +147,7 @@ async function finishShopAndReward() {
   tap('shop');tap('buy');assert.equal(d.save.up.meat,1);assert.equal(d.ball.mass,5);
   tap('offer_charge');tap('buy');assert.equal(d.save.up.charge,1);assert.equal(d.ball.charges,4);assert.ok(!button('buy'));
   assert.equal(d.tefaStrength(),5);
-  tap('shopLooks');tap('buy');tap('equipShop');assert.equal(d.save.skin,'bow');assert.equal(d.tefaStrength(),5);
+  tap('shopLooks');tap('offer_bow');tap('buy');tap('equipShop');assert.equal(d.save.skin,'bow');assert.equal(d.tefaStrength(),5);
   const paid=d.save.spent;assert.ok(!button('buy'));tap('offer_exam_10');
   assert.ok(!button('equipShop') && !button('buy'));assert.equal(d.save.skin,'bow');
   tap('backTitle');
@@ -116,6 +176,7 @@ async function finishShopAndReward() {
   for(const lang of ['ru','en','tr']) {
     d.setLang(lang);for(const k of ['exam.goal','exam.rule','exam.won','exam.missed','skin.chef','credited','pickup.sauce','pickup.parsley','up.meat'])
       assert.notEqual(d.T(k),k);
+    await cosmeticsShelf(lang);
   }
   await finishShopAndReward();
   console.log('test_rewards ok');

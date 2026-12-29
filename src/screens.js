@@ -58,23 +58,72 @@ function examTicket(n, y, line, heading, actionWidth=0) {
   ctx.fillStyle='#624e3c';ctx.font='15px system-ui';ctx.fillText(line,128,y+49,288-actionWidth);ctx.textAlign='center';
 }
 function ownedLooks() { return [...new Set(['none',...save.skins,save.skin])]; }
+const LOOKS_PER_PAGE=6;
+let wardrobeFromShop=false;
 function openWardrobe() {
+  wardrobeFromShop=state==='shop';
   wardrobeIndex=Math.max(0,ownedLooks().indexOf(save.skin));
   state='wardrobe';
 }
+function moveWardrobe(direction) {
+  const count=ownedLooks().length;
+  const step=count>LOOKS_PER_PAGE?LOOKS_PER_PAGE:1;
+  wardrobeIndex=clamp(wardrobeIndex+step*direction,0,count-1);
+}
 function wardrobeScreen() {
-  clearButtons();dim(.82);
-  const looks=ownedLooks(), id=looks[wardrobeIndex];
-  ctx.textAlign='center';ctx.fillStyle='#f5e9d3';ctx.font='800 38px system-ui';ctx.fillText(T('wardrobe'),W/2,180);
-  drawTefa(ctx,W/2,360,75,{hp:{cur:4,max:4},sx:1,sy:1,alpha:1,t:tGame});
-  drawWornSkin(id,W/2,360,75);
-  ctx.fillStyle='#f1d5a8';ctx.font='bold 23px system-ui';ctx.fillText(skinName(id),W/2,488);
-  if(examNumber(id)) {ctx.font='16px system-ui';ctx.fillText(T('exam.title',examNumber(id))+' · S',W/2,516);}
-  if(wardrobeIndex>0)button('skinPrev',72,368,45,48,'‹','',false,'dim');
-  if(wardrobeIndex+1<looks.length)button('skinNext',W-72,368,45,48,'›','',false,'dim');
-  if(id!==save.skin)button('wear',W/2,576,230,51,T('equip'),'',false);
-  else {ctx.fillStyle='#b6d7b0';ctx.font='bold 19px system-ui';ctx.fillText('✓ '+T('equipped'),W/2,582);}
-  button('backTitle',W/2,661,210,48,T('back'),'',false,'neutral');
+  const layout=shopLayout(), {left,width,cell}=layout;
+  ctx.save();
+  shopHeader(layout,true);
+  const looks=ownedLooks(), id=looks[wardrobeIndex], equipped=id===save.skin;
+  const page=Math.floor(wardrobeIndex/LOOKS_PER_PAGE), pages=Math.ceil(looks.length/LOOKS_PER_PAGE);
+  const prev=pages>1 ? page>0 : wardrobeIndex>0;
+  const next=pages>1 ? page+1<pages : wardrobeIndex+1<looks.length;
+  if(prev) button('skinPrev',left+34,114,68,55,'‹','',false,'dim',32);
+  if(next) button('skinNext',left+width-34,114,68,55,'›','',false,'dim',32);
+  const location=pages>1?(page+1)+' / '+pages:(wardrobeIndex+1)+' / '+looks.length;
+  shopText(T('collection')+'   '+location,W/2,121,width-160,21,'#ffeac7');
+  const source=examNumber(id)? T('exam.title',examNumber(id))+' · S' : T('looksOnly');
+  const action=equipped?null:'wear';
+  const label=equipped?'✓ '+T('equipped'):T(id==='none'?'takeOff':'equip');
+  shopPanel(layout,id,skinName(id),source,action,label);
+  shopRowTitle(layout,T('ownedLook'),T('strength',tefaStrength()));
+  const start=page*LOOKS_PER_PAGE;
+  looks.slice(start,start+LOOKS_PER_PAGE).forEach((item,i)=>{
+    const exam=examNumber(item);
+    const name=skinName(item), sub=exam?T('tower')+' '+exam+' · S':name;
+    const {x,y}=shopItem(layout,i,'wearItem_'+(start+i),name,sub,item===id);
+    if(item==='none')drawTefa(ctx,x,y-13,22,{hp:{cur:4,max:4},t:tGame});
+    else drawSkin(item,x,y-6,1.16);
+    shopText(sub,x,y+32,cell-12,16,'#4e372a',750);
+    if(item===save.skin){
+      biomeEllipse(x+cell/2-18,y-28,12,12,'#2c7260');
+      shopText('✓',x+cell/2-18,y-22,19,16,'#fff9e8',900);
+    }
+  });
+  drawWardrobePoses(layout,id);
+  button(wardrobeFromShop?'backShop':'backTitle',W/2,805,213,55,T('back'),'',false,'neutral',22);
+  ctx.restore();
+}
+
+// Render the selected outfit at play size, including a changing silhouette.
+// These poses are cosmetic and never run gameplay or consume power.
+function drawWardrobePoses({left,width},id) {
+  shopBox(left,615,width,144,18,'#49362c');
+  const lift=15*Math.abs(Math.sin(tGame*2.7));
+  const poses=[
+    ['look.jump',26,686-lift,{sx:.94,sy:1.06,tilt:.14}],
+    ['berserk',32,681,{berserk:true}],
+    ['look.last',26,686,{hp:{cur:1,max:4}}],
+  ];
+  ctx.save();ctx.clip();
+  poses.forEach(([label,r,y,pose],i)=>{
+    const x=left+width*(i+.5)/3;
+    biomeEllipse(x,713,31,5,'#352219');
+    drawTefa(ctx,x,y,r,{t:tGame,...pose});
+    drawPosedSkin(id,x,y,r,pose);
+    shopText(T(label),x,743,width/3-14,16,'#ffeac7');
+  });
+  ctx.restore();
 }
 
 function titleScreen() {
@@ -206,9 +255,9 @@ function finishScreen(active) {
   let y = tp.exam ? ticketY+(rt.letter==='S'?108:132) : (isExamTower(N+1) ? ticketY+108 : unlocked ? 557 : 525);
   if (!run.usedDouble && run.runCoins >= DOUBLE_MIN_COINS) { button('double', W / 2, y, 300, 53, T('doubleAd'), T('forAd'), true); y+=61; }
   button('next', W/2,y,300,52,T('next'),'',false);
-  const canUpgrade = firstAffordableUpgrade();
-  if (canUpgrade) button('shop',143,y+59,182,46,T('shop'),'',false,'neutral',20);
-  button('home',canUpgrade?337:W/2,y+59,182,46,T('home'),'',false,'dim',20);
+  const canShop = firstAffordableUpgrade() || firstAffordableLook();
+  if (canShop) button('shop',143,y+59,182,46,T('shop'),'',false,'neutral',20);
+  button('home',canShop?337:W/2,y+59,182,46,T('home'),'',false,'dim',20);
 }
 function pausedScreen(tapToContinue) {
   clearButtons();

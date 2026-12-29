@@ -179,6 +179,22 @@ const finish = async (g, d) => { d.state = 'play'; d.run.foodEaten = Math.round(
     }
     g.step(); tap('shop'); tap('shopLooks'); tap('offer_exam_5');
   }, tower2);
+  const fitting=(...actions)=>(g,d)=>{
+    g.step();
+    for(const id of actions){
+      const b=d.buttons.find(row=>row.id===id);
+      if(!b)throw Error('Missing shop control: '+id);
+      g.tap(d.view.offX+b.x*d.view.scale,d.view.offY+b.y*d.view.scale);g.step();
+    }
+  };
+  const collection={store:{teft_save:JSON.stringify({v:6,tower:6,worldSeed:42,earned:1150,spent:290,
+    up:{meat:1,crust:2,nerve:1},skins:['sprout','bow','cherry','glasses'],skin:'bow',log:{5:{r:'S',t:91}}})}};
+  await shoot('shop_collection',480,854,fitting('shop','shopLooks','offer_beanie'),collection);
+  await shoot('shop_compact',390,548,fitting('shop','shopLooks','offer_sprout'),{store:{teft_save:JSON.stringify({v:6,tower:2,worldSeed:42,earned:61})}});
+  await shoot('shop_equipped',480,854,fitting('shop','shopLooks','offer_shades','buy','equipShop'),collection);
+  await shoot('shop_wardrobe',480,854,fitting('wardrobe','wearItem_3'),collection);
+  await shoot('shop_upgrade_tr',390,548,fitting('shop','offer_nerve'),{...collection,lang:'tr-TR'});
+  await shoot('shop_look_en',390,548,fitting('shop','shopLooks','offer_teacup'),{...collection,lang:'en-US'});
   await shoot('upgrade_shop',480,854,(g,d)=>{
     g.step();const b=d.buttons.find(row=>row.id==='shop');g.tap(b.x,b.y);g.step();
   },tower2);

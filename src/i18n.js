@@ -63,6 +63,17 @@ const STR = {
     'skin.glasses': "Очки",
     'skin.bow': "Бант",
     'skin.mustache': "Усы",
+    'skin.sprout': "Росток",
+    'look.jump': 'В прыжке', 'look.last': 'Один кусочек',
+    'skin.cherry': "Вишенки",
+    'skin.shades': "Тёмные очки",
+    'skin.beanie': "Снежная шапка",
+    'skin.pretzel': "Крендель",
+    'skin.teacup': "Чашка чая",
+    'takeOff': "Снять",
+    'collection': "Коллекция",
+    'looksOnly': "Только внешний вид",
+    'ownedCount': "Собрано {n} из {total}",
     'exam.rule': "Каждая пятая башня даёт скин за S",
     'exam.goal': "Без смертей · до {s} · еда от 80%",
     'exam.title': "Экзамен · башня {n}",
@@ -212,6 +223,17 @@ const STR = {
     'skin.glasses': "Glasses",
     'skin.bow': "Bow",
     'skin.mustache': "Moustache",
+    'skin.sprout': "Sprout",
+    'look.jump': 'Jump', 'look.last': 'Last bite',
+    'skin.cherry': "Cherries",
+    'skin.shades': "Sunglasses",
+    'skin.beanie': "Snow beanie",
+    'skin.pretzel': "Pretzel",
+    'skin.teacup': "Cup of tea",
+    'takeOff': "Take off",
+    'collection': "Collection",
+    'looksOnly': "Cosmetic only",
+    'ownedCount': "{n} of {total} collected",
     'exam.rule': "Earn a skin for S on every fifth tower",
     'exam.goal': "No deaths · within {s} · 80% food",
     'exam.title': "Exam · Tower {n}",
@@ -361,6 +383,17 @@ const STR = {
     'skin.glasses': "Gözlük",
     'skin.bow': "Fiyonk",
     'skin.mustache': "Bıyık",
+    'skin.sprout': "Filiz",
+    'look.jump': 'Zıplama', 'look.last': 'Son lokma',
+    'skin.cherry': "Kirazlar",
+    'skin.shades': "Güneş gözlüğü",
+    'skin.beanie': "Kar beresi",
+    'skin.pretzel': "Bretzel",
+    'skin.teacup': "Çay fincanı",
+    'takeOff': "Çıkar",
+    'collection': "Koleksiyon",
+    'looksOnly': "Sadece görünüm",
+    'ownedCount': "{n}/{total} toplandı",
     'exam.rule': "Her beşinci kulede S al, kostümü kazan",
     'exam.goal': "Ölmeden · {s} içinde · %80 yiyecek",
     'exam.title': "Sınav · Kule {n}",
@@ -453,11 +486,15 @@ function langFor(code) { const c = String(code || '').slice(0, 2).toLowerCase();
 // до YG.init()/setLang язык берём из браузера, чтобы «Загрузка…» не всегда была русской
 let LANG = langFor((window.navigator && window.navigator.language) || 'ru');
 function setLang(code) { LANG = langFor(code); }
-// T(key) — строка; T(key, n) — с подстановкой {n} (число) или {s} (строка)
-function T(key, n) {
+// T(key, n, total) подставляет {n} или {s} и при необходимости {total}.
+function T(key, n, total) {
   for (const tbl of [STR[LANG], STR.en, STR.ru]) {
     const t = tbl[key];
-    if (t !== undefined) return n === undefined ? t : t.replace('{n}', String(n)).replace('{s}', String(n));
+    if (t !== undefined) {
+      if (n === undefined) return t;
+      const text = t.replace('{n}', String(n)).replace('{s}', String(n));
+      return total === undefined ? text : text.replace('{total}', String(total));
+    }
   }
   return key;
 }

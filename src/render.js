@@ -295,6 +295,11 @@ function chunk(x, y, rx, ry) { // кусок фарша (частицы урон
   ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, 7); ctx.fill();
 }
 // Тефа сама показывает жизни (спека v2.1.1 §3.2): укусы, лицо, мигание последнего куска, заживление; ободка больше нет
+function drawPosedSkin(id,x,y,r,pose) {
+  if(id==='none')return;
+  ctx.save();ctx.globalAlpha=pose.alpha??1;ctx.translate(x,y+r);ctx.rotate(pose.tilt||0);
+  ctx.scale(pose.sx??1,pose.sy??1);drawWornSkin(id,0,-r,r);ctx.restore();
+}
 function drawTefaBall() {
   const bz = isBerserk(), r = ball.r * (bz ? 1.6 : 1);
   const x = ball.x, y = ball.y - camY + ball.r - r; // берсерк крупнее от нижней точки: низ Тефы остаётся на платформе
@@ -308,10 +313,7 @@ function drawTefaBall() {
     heal: ball.healT > 0 ? 1 - ball.healT / HEAL_T : 0,
     bake: radiusFor(ball.mass) * (bz ? 1.6 : 1) }; // кэш тела печётся под целевой радиус массы, пока ball.r его догоняет
   drawTefa(ctx, x, y, r, pose);
-  if (save.skin!=='none') {
-    ctx.save();ctx.globalAlpha=pose.alpha;ctx.translate(x,y+r);ctx.rotate(pose.tilt);
-    ctx.scale(pose.sx,pose.sy);drawWornSkin(save.skin,0,-r,r);ctx.restore();
-  }
+  drawPosedSkin(save.skin,x,y,r,pose);
   const cm = chargesMax(), top = y - r * 1.16 - (save.skin === 'none' ? 14 : 27) - (bz ? r * 0.95 : 0); // заряды над головой; в берсерке выше пламени
   for (let i = 0; i < cm; i++) { ctx.fillStyle = i < ball.charges ? (run.parsleyTime > 0 && i === cm-1 ? '#b5ee98' : '#f6c343') : 'rgba(255,255,255,0.2)'; ctx.beginPath(); ctx.arc(x - (cm - 1) * 7 + i * 14, top, 4, 0, 7); ctx.fill(); }
 }
