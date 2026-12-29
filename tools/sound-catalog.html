@@ -1,0 +1,368 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Звуки Тефтели</title>
+<style>
+:root{color-scheme:light;--ink:#39251c;--muted:#735744;--paper:#fffaf0;--gold:#ffca58;--green:#226253;--edge:#dec9a8}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);font:500 16px/1.35 system-ui,-apple-system,sans-serif;background:#f6e8cd;background-image:radial-gradient(ellipse at top,#fff2d6,transparent 58vh);-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font:inherit;color:inherit}button,select{cursor:pointer;touch-action:manipulation}
+button{border:none;background:none;display:inline-flex;justify-content:center;align-items:center;gap:7px;min-height:42px;padding:8px 13px;border-radius:12px;font-weight:720;line-height:1.15}
+button:active:not(:disabled){transform:translateY(1px)}:focus-visible{outline:3px solid #208578;outline-offset:3px}button:disabled,input:disabled{opacity:.55;cursor:default}
+[hidden]{display:none!important}.icon{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+main{width:min(980px,100%);margin:auto;padding:20px 24px 70px}
+header,.brand,.controls,.transport,.time,.levels,.tools,.opts,.head,.titleline,.actions,.copy{display:flex;align-items:center}
+header,.head{justify-content:space-between;gap:12px}header{margin-bottom:17px}
+.brand{gap:14px}.mascot{width:76px;flex-shrink:0;filter:drop-shadow(0 3px 1px #74331716)}
+h1{font-size:clamp(25px,4vw,36px);line-height:1.05;letter-spacing:-1.1px;margin:0 0 6px;font-weight:880}
+header p,.note{margin:0;color:var(--muted);font-size:14px}
+.copy{position:relative;gap:10px}#copy{color:#fff8df;background:var(--green);box-shadow:0 3px #153d33;min-height:45px;padding-inline:16px}
+#copy:disabled{box-shadow:none;background:#d9c8a9;color:#7a624b;opacity:1}#copyCount{font-size:14px;border-radius:12px;background:#ffffff42;padding:3px 7px;min-width:23px}
+#player{background:linear-gradient(112deg,#362018,#543425);color:#fff4db;position:sticky;top:8px;z-index:5;border-radius:21px;padding:17px 19px 10px;box-shadow:0 4px #25140d,0 8px 16px #63301220}
+.controls{gap:18px}.transport{gap:4px}.round{padding:0;width:38px;min-height:38px;border-radius:50%;flex:none}
+#toggle{width:53px;height:53px;color:#392216;background:var(--gold);box-shadow:0 3px #bd7d2a}
+#toggle .icon{width:26px;height:26px}
+.now{min-width:0;flex:1}
+#nowGroup{color:#ffd781;font-size:13px;font-weight:750;margin:0 0 3px;letter-spacing:.3px}
+#nowName{font-size:19px;font-weight:790;line-height:1.2}
+#nowName,#nowGroup{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.opts{gap:7px}.opts button{font-size:14px;background:#fff2cf19;color:#fff4da;border:1px solid #fff3da35;white-space:nowrap}
+.opts button[aria-pressed=true]{color:#362017;background:#ffdd91;border-color:transparent}
+.levels{gap:18px;margin-top:8px}.time{flex:1;gap:10px;min-width:0}.clock{font-variant-numeric:tabular-nums;font-size:12px;min-width:29px;font-weight:650;color:#ffedc8}
+input[type=range]{accent-color:#ffc755;height:23px;cursor:pointer;min-width:0;margin:0;display:block}
+#seek{flex:1;width:100%}.volume{display:flex;align-items:center;gap:4px}#volume{width:96px}#mute{min-height:31px;width:32px;padding:2px}
+.tools{gap:9px;margin:21px 0 14px;flex-wrap:wrap;font-size:15px}
+.search{display:flex;align-items:center;gap:8px;flex:1;min-width:195px;background:var(--paper);border:1px solid var(--edge);padding:0 12px;color:#846a53;border-radius:12px}
+.search input{background:none;border:none;width:100%;padding:0;outline:none;height:43px;min-width:0;color:var(--ink);font-size:16px}
+.search:focus-within{outline:3px solid #208578;outline-offset:1px}input::placeholder{color:#886c55}
+select,.filter{background:var(--paper);border:1px solid var(--edge);border-radius:12px;font-weight:680;min-height:45px}select{max-width:225px;padding:0 10px;font-size:15px}
+.filter{white-space:nowrap}.filter[aria-pressed=true]{background:#285e51;color:white;border-color:#285e51}
+#noise[aria-pressed=true]{background:#904624;border-color:#904624}
+.head{margin:13px 3px 9px;min-height:30px}
+#count{font-size:14px;font-weight:670;color:var(--muted)}#reset{font-size:14px;padding:3px 0;min-height:30px;color:#8b3e20;text-decoration:underline;text-underline-offset:3px}
+.group{margin:0 0 20px}
+h2{font-size:20px;font-weight:820;letter-spacing:-.3px;display:flex;align-items:center;gap:10px;margin:0 2px 9px}h2 span{font-size:13px;color:var(--muted);background:#e8d5b3;padding:2px 8px;border-radius:13px}
+.row{display:grid;grid-template-columns:42px 44px minmax(0,1fr) 52px auto;align-items:center;gap:14px;padding:13px 16px;margin-bottom:8px;background:var(--paper);border:1px solid #e1ccac;border-radius:16px;box-shadow:0 2px #d7bc93}
+.row.current{background:#ffefbd;border-color:#e4a941;box-shadow:0 2px #d4a045}
+.num{font-size:24px;color:#875a36;font-weight:830;letter-spacing:-.7px;font-variant-numeric:tabular-nums;text-align:center}
+.listen{min-height:44px;width:44px;background:#f7e5c4;color:#552f1e;border-radius:50%;padding:0}
+.current .listen{background:var(--gold)}.current .listen[aria-pressed=true]{background:#512f20;color:#fff6e3}
+.track{min-width:0}.titleline{gap:8px;flex-wrap:wrap}
+h3{margin:0;font-size:17px;line-height:1.25;font-weight:760;overflow-wrap:anywhere}
+.badge{font-size:11px;font-weight:800;line-height:1.2;display:inline-flex;align-items:center;gap:4px;color:#873f22;background:#ffe0bf;padding:4px 7px;border-radius:8px}
+.badge .icon{width:14px;height:14px}.note{font-size:14px;line-height:1.32;margin-top:4px;overflow-wrap:anywhere}
+.duration{font-variant-numeric:tabular-nums;text-align:center;font-size:13px;white-space:nowrap;color:var(--muted)}
+.actions{gap:7px}.actions button{font-size:14px;min-height:39px;border:1px solid #d6bd99;background:#fffbf2;padding:8px 11px}
+.remove{color:#933d30}.replace{color:var(--green)}.actions .remove[aria-pressed=true]{color:white;background:#9c4432;border-color:#9c4432}.actions .replace[aria-pressed=true]{color:white;background:var(--green);border-color:var(--green)}
+#empty{text-align:center;background:var(--paper);padding:32px 16px;border:1px solid var(--edge);border-radius:18px}
+#warning{font-size:14px;color:#913820;margin:10px 0}
+#toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:var(--green);color:white;box-shadow:0 4px 18px #3c201833;border-radius:14px;max-width:90%;width:max-content;padding:14px 20px;z-index:8}
+#toast:empty{display:none}dialog{border:none;border-radius:20px;background:#fff4d9;color:var(--ink);padding:22px;width:min(440px,92vw)}dialog::backdrop{background:#2c160bb8}
+dialog p{margin:8px 0 14px}dialog textarea{width:100%;min-height:115px;padding:10px;border:1px solid var(--edge);border-radius:10px}dialog button{margin-top:12px;background:var(--gold)}
+@media(hover:hover){
+  button:not(:disabled):hover{filter:brightness(.95)}
+  .transport .round:not(#toggle):hover,#mute:hover{background:#ffffff24}.row:not(.current):hover{border-color:#c49d68}
+}
+@media(min-width:761px){.compact{display:none}}
+@media(max-width:760px){
+  main{padding:13px 13px 48px}.brand{gap:8px}.mascot{width:55px}header{margin-bottom:13px}
+  .wide{display:none}#copy{font-size:14px;gap:5px;padding:8px 10px;min-height:42px}
+  .controls{gap:11px;display:grid;grid-template-columns:auto minmax(0,1fr)}
+  .opts{grid-column:1/-1}.opts button{flex:1;min-height:37px;padding:6px 9px}.opts .icon{width:18px}
+  #player{padding:13px 12px 7px;border-radius:17px;top:5px}#toggle{width:44px;height:44px}
+  #nowName{font-size:17px}#nowGroup{font-size:12px}
+  .transport{gap:0}.round{width:32px;min-height:40px}.levels{gap:10px;margin-top:4px}.time{gap:5px}.volume{gap:2px}#volume{width:70px}
+  .tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:18px 0 6px}
+  .search{min-width:0;padding:0 9px;gap:5px}select{max-width:100%;width:100%;padding:0 6px;font-size:16px}
+  .filter{min-height:41px;padding:5px 8px;font-size:14px}.head{margin:5px 2px}
+  .row{grid-template-columns:34px 42px minmax(0,1fr) auto;gap:9px;padding:12px}
+  .num{font-size:22px}.listen{min-height:42px;width:42px}.actions{grid-column:3/5}.actions button{flex:1;min-height:40px;padding:6px 9px}
+  h3{font-size:16px}.note{font-size:13px}.duration{font-size:12px}.titleline{gap:5px}h2{font-size:19px}
+}
+@media(max-width:490px){
+  .mascot{width:46px}h1{font-size:clamp(18px,5.4vw,25px);letter-spacing:-.6px;margin-bottom:3px}header p{font-size:12px}
+  .compact{display:none}.brand{gap:6px}header{gap:5px}.row{grid-template-columns:30px 42px minmax(0,1fr) auto;padding:10px;gap:8px}
+  .actions{grid-column:2/5}.actions button{min-height:40px}.note{font-size:13px}.duration{font-size:12px}
+  .tools{grid-template-columns:1fr 1fr}.search input{font-size:16px}.filter{font-size:13px;gap:5px}
+  .search .icon{width:17px}.badge{font-size:10px}.volume{gap:0}#volume{width:60px}.levels{gap:5px}
+  #nowName{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;font-size:15px}
+}
+@media(max-width:365px){main{padding:10px 8px 48px}.mascot{display:none}.clock{min-width:25px;font-size:11px}.actions{grid-column:1/-1}.volume #volume{width:48px}.opts button{font-size:13px}.search .icon,.filter .icon{display:none}}
+@media(max-height:500px){#player{position:static}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4L20 12 7 20Z" fill="currentColor"/></symbol>
+<symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5V19M16 5V19" stroke-width="4"/></symbol>
+<symbol id="i-prev" viewBox="0 0 24 24"><path d="M5 5V19M19 5L9 12 19 19Z" fill="currentColor"/></symbol>
+<symbol id="i-next" viewBox="0 0 24 24"><path d="M19 5V19M5 5L15 12 5 19Z" fill="currentColor"/></symbol>
+<symbol id="i-list" viewBox="0 0 24 24"><path d="M3 5H20M3 11H13M3 17H9M16 14L22 18 16 22Z"/></symbol>
+<symbol id="i-repeat" viewBox="0 0 24 24"><path d="M16 2L20 6 16 10M20 6H8A5 5 0 0 0 3 11M8 22L4 18 8 14M4 18H16A5 5 0 0 0 21 13"/></symbol>
+<symbol id="i-voice" viewBox="0 0 24 24"><path d="M3 8V16H7L12 20V4L7 8ZM16 8Q20 12 16 16M19 5Q25 12 19 19"/></symbol>
+<symbol id="i-mute" viewBox="0 0 24 24"><path d="M3 8V16H7L12 20V4L7 8ZM16 9L22 15M22 9L16 15"/></symbol>
+<symbol id="i-noise" viewBox="0 0 24 24"><path d="M2 12H5M8 7V17M12 3V21M16 8V16M20 10V14"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="M15 15L21 21"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12L10 17 20 7"/></symbol>
+<symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M4 16H3V5Q3 3 5 3H15V4"/></symbol>
+</defs></svg>
+<main>
+<header>
+  <div class="brand">
+<svg class="mascot" viewBox="0 0 80 74" aria-hidden="true">
+<ellipse cx="40" cy="68" rx="33" ry="4" fill="#dbba88"/>
+<path d="M5 41Q2 24 14 15Q24 4 43 6Q60 5 70 21Q81 37 71 52Q64 65 43 65Q26 67 15 58Q5 52 5 41Z" fill="#984328" stroke="#57291d" stroke-width="2.6"/>
+<path d="M10 44Q14 58 26 60Q59 68 70 49Q57 54 45 51Q24 47 10 44" fill="#6b291b"/>
+<path d="M21 12Q26 5 40 4Q51 2 61 11Q53 9 50 17Q48 23 43 18Q38 12 30 16Q19 20 21 12" fill="#df4c2b"/>
+<path d="M14 30L18 26M23 23L25 22M13 38L14 37M29 12L37 9M65 27L66 29" stroke="#f08e58" stroke-width="3" stroke-linecap="round"/>
+<g fill="#fff6e2"><circle cx="32" cy="34" r="8"/><circle cx="54" cy="34" r="8"/></g>
+<g fill="#35190f"><circle cx="34" cy="35" r="4.3"/><circle cx="56" cy="35" r="4.3"/></g>
+<g fill="white"><circle cx="32" cy="33" r="1.7"/><circle cx="54" cy="33" r="1.7"/></g>
+<path d="M36 47Q43 53 51 46" stroke="#3b1b10" stroke-width="3" stroke-linecap="round" fill="none"/>
+</svg>
+  <div><h1>Звуки Тефтели</h1><p id="edition">Версия 0.0.0.11</p></div></div>
+  <button id="copy" aria-label="Скопировать итог" title="Скопировать итог" disabled><svg class="icon"><use href="#i-copy"/></svg><span class="wide">Скопировать итог</span><span class="compact">Итог</span><span id="copyCount">0</span></button>
+</header>
+<section id="player" aria-label="Проигрыватель">
+  <div class="controls">
+    <div class="transport">
+      <button class="round" id="prev" title="Предыдущий звук" aria-label="Предыдущий звук"><svg class="icon"><use href="#i-prev"/></svg></button>
+      <button class="round" id="toggle" aria-label="Слушать"><svg class="icon"><use href="#i-play"/></svg></button>
+      <button class="round" id="next" title="Следующий звук" aria-label="Следующий звук"><svg class="icon"><use href="#i-next"/></svg></button>
+    </div>
+    <div class="now" aria-live="polite"><div id="nowGroup"></div><div id="nowName"></div></div>
+    <div class="opts">
+      <button id="all" aria-pressed="false"><svg class="icon"><use href="#i-list"/></svg><span>Слушать подряд</span></button>
+      <button id="repeat" aria-pressed="false"><svg class="icon"><use href="#i-repeat"/></svg>Повтор</button>
+    </div>
+  </div>
+  <div class="levels">
+    <div class="time"><span id="elapsed" class="clock">0:00</span><input id="seek" aria-label="Позиция в записи" type="range" min="0" max="1" value="0" step=".001"><span id="length" class="clock"></span></div>
+    <div class="volume"><button id="mute" title="Выключить звук" aria-label="Выключить звук"><svg class="icon"><use href="#i-voice"/></svg></button><input id="volume" aria-label="Громкость" type="range" min="0" max="1" step=".01" value=".85"></div>
+  </div>
+  <audio id="audio" preload="metadata"></audio>
+</section>
+<div class="tools">
+  <label class="search"><svg class="icon"><use href="#i-search"/></svg><input id="search" type="search" placeholder="Поиск" aria-label="Поиск по названию или номеру"></label>
+  <select id="group" aria-label="Группа звуков"><option value="">Все группы</option></select>
+  <button class="filter" id="noise" aria-pressed="false"><svg class="icon"><use href="#i-noise"/></svg>Только шумы</button>
+  <button class="filter" id="marked" aria-pressed="false"><svg class="icon"><use href="#i-check"/></svg>Отмеченные <span id="markCount">0</span></button>
+</div>
+<div class="head"><div id="count"></div><button id="reset" hidden>Сбросить фильтры</button></div>
+<div id="warning" role="status" hidden></div>
+<div id="empty" hidden>Звуков по этим условиям нет.</div>
+<div id="groups"></div>
+</main>
+<div id="toast" role="status"></div>
+<dialog id="fallback"><h2>Итог прослушивания</h2><p>Выделите текст и скопируйте его.</p><textarea id="summary" readonly aria-label="Список отметок"></textarea><button id="close">Готово</button></dialog>
+<script src="catalog.js"></script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const tracks=window.TRACKS||[],audio=$('audio'),group=$('group'),search=$('search');
+const key='teftelya-audio-review-0.0.0.11',marks=new Map(),rows=new Map();
+const normalize=s=>String(s).toLowerCase().replaceAll('ё','е');
+const icon=name=>'<svg class="icon" aria-hidden="true"><use href="#i-'+name+'"/></svg>';
+const tag=(kind,cls,text)=>{const el=document.createElement(kind);el.className=cls;if(text!=null)el.textContent=text;return el};
+const pressed=(button,value)=>button.setAttribute('aria-pressed',String(value));
+const isOn=button=>button.getAttribute('aria-pressed')==='true';
+const clock=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
+const length=s=>s<10?Math.max(.1,s).toFixed(1).replace('.',',')+' с':clock(Math.round(s));
+const groups=[...new Set(tracks.map(t=>t.group))];
+for(const name of groups)group.add(new Option(name,name));
+$('edition').textContent+=' · '+tracks.length+' '+(tracks.length%10===1 && tracks.length%100!==11?'звук':([2,3,4].includes(tracks.length%10)&&![12,13,14].includes(tracks.length%100)?'звука':'звуков'));
+function warn(){ $('warning').hidden=false;$('warning').textContent='Браузер не сохраняет отметки. Скопируйте итог перед закрытием страницы.' }
+try{
+  const saved=JSON.parse(localStorage.getItem(key)||'{}');
+  for(const t of tracks)if(['remove','replace'].includes(saved[t.id]))marks.set(t.id,saved[t.id]);
+}catch{warn()}
+let selected=null,shown=[],queue=false,repeat=false,wait=0,version=0,toastTimer=0;
+function tell(message){
+  clearTimeout(toastTimer);$('toast').textContent=message;
+  toastTimer=setTimeout(()=>$('toast').textContent='',2500);
+}
+function progress(){
+  const time=audio.currentTime||0;
+  $('seek').value=selected?time/(audio.duration||selected.duration||1):0;
+  $('elapsed').textContent=clock(time);
+}
+function paint(){
+  const playing=!audio.paused||!!wait;
+  for(const [id,r] of rows){
+    const same=id===selected?.id,active=same&&playing;
+    r.row.classList.toggle('current',same);
+    if(isOn(r.listen)!==active){
+      pressed(r.listen,active);
+      r.listen.innerHTML=icon(active?'pause':'play');
+      r.listen.setAttribute('aria-label',(active?'Пауза, ':'Слушать ')+id+' · '+r.title);
+    }
+  }
+  $('toggle').innerHTML=icon(playing?'pause':'play');
+  $('toggle').setAttribute('aria-label',playing?'Пауза':'Слушать');
+  $('nowGroup').textContent=selected?selected.id+' · '+selected.group:'Звуки Тефтели';
+  $('nowName').textContent=selected?selected.title:'Нет записей';
+  $('nowName').title=$('nowName').textContent;
+  $('length').textContent=length(selected?.duration||0);
+  pressed($('all'),queue);pressed($('repeat'),repeat);
+  $('all').querySelector('span').textContent=queue?'Остановить':'Слушать подряд';
+  for(const id of ['prev','toggle','next','repeat','seek','all'])$(id).disabled=!selected;
+}
+function stopWait(){clearTimeout(wait);wait=0}
+function select(t){
+  version++;stopWait();audio.pause();
+  selected=t;
+  if(t)audio.src=t.file;
+  else{audio.removeAttribute('src');audio.load()}
+  progress();paint();
+}
+function play(t,fromStart=false){
+  if(!t)return;
+  stopWait();
+  if(selected!==t)select(t);
+  else if(fromStart||audio.ended)audio.currentTime=0;
+  const n=++version;
+  audio.play().catch(()=>{
+    if(n===version){queue=false;repeat=false;paint();tell('Не удалось воспроизвести запись '+t.id)}
+  });
+  paint();
+}
+function toggle(){
+  if(!selected)return;
+  if(wait||!audio.paused){version++;stopWait();audio.pause();paint()}
+  else play(selected);
+}
+function step(n){
+  if(!shown.length)return;
+  const i=shown.indexOf(selected);
+  play(shown[(i+n+shown.length)%shown.length],true);
+}
+audio.onended=()=>{
+  stopWait();
+  const next=repeat?selected:queue?shown[shown.indexOf(selected)+1]:null;
+  if(next)wait=setTimeout(()=>play(next,true),selected.duration<3?650:260);
+  else queue=false;
+  paint();
+};
+audio.onpause=audio.onplay=paint;
+audio.ontimeupdate=progress;audio.onloadedmetadata=progress;
+$('toggle').onclick=toggle;
+$('next').onclick=()=>step(1);
+$('prev').onclick=()=>step(-1);
+$('all').onclick=()=>{
+  if(queue){queue=false;version++;stopWait();audio.pause();paint();return}
+  repeat=false;queue=true;play(shown[0],true);
+};
+$('repeat').onclick=()=>{
+  repeat=!repeat;queue=false;stopWait();
+  if(repeat&&audio.paused)play(selected,true);
+  paint();
+};
+$('seek').oninput=()=>{
+  stopWait();
+  if(Number.isFinite(audio.duration))audio.currentTime=audio.duration*Number($('seek').value);
+  paint();
+};
+audio.volume=Number($('volume').value);
+function setVolume(value){
+  audio.volume=value;audio.muted=value===0;
+  $('volume').value=value;
+  $('mute').innerHTML=icon(value?'voice':'mute');
+  const label=value?'Выключить звук':'Включить звук';
+  $('mute').setAttribute('aria-label',label);$('mute').title=label;
+}
+let lastVolume=audio.volume;
+$('volume').oninput=()=>{const v=Number($('volume').value);if(v)lastVolume=v;setVolume(v)};
+$('mute').onclick=()=>setVolume(audio.muted?lastVolume:0);
+function markState(t){
+  const r=rows.get(t.id);
+  if(!r)return;
+  pressed(r.remove,marks.get(t.id)==='remove');pressed(r.replace,marks.get(t.id)==='replace');
+}
+function counts(){
+  $('markCount').textContent=$('copyCount').textContent=String(marks.size);
+  $('copy').disabled=!marks.size;
+}
+function mark(t,kind){
+  if(marks.get(t.id)===kind)marks.delete(t.id);else marks.set(t.id,kind);
+  try{localStorage.setItem(key,JSON.stringify(Object.fromEntries(marks)))}catch{warn()}
+  counts();
+  if(isOn($('marked'))&&!marks.has(t.id))filter();else markState(t);
+}
+function renderRow(t){
+  const row=tag('article','row');row.dataset.id=t.id;
+  const listen=tag('button','listen');listen.innerHTML=icon('play');pressed(listen,false);
+  listen.setAttribute('aria-label','Слушать '+t.id+' · '+t.title);
+  listen.onclick=()=>{
+    queue=false;
+    if(selected===t)toggle();else play(t,true);
+  };
+  const body=tag('div','track'),title=tag('div','titleline');
+  title.append(tag('h3','',t.title));
+  if(t.noise){
+    const badge=tag('span','badge');badge.innerHTML=icon('noise')+'Шум';
+    badge.title='В этом звуке есть шумовой эффект';title.append(badge);
+  }
+  body.append(title);if(t.note)body.append(tag('p','note',t.note));
+  const actions=tag('div','actions'),remove=tag('button','remove','Убрать'),replace=tag('button','replace','Заменить');
+  remove.onclick=()=>mark(t,'remove');replace.onclick=()=>mark(t,'replace');
+  for(const b of [remove,replace])b.setAttribute('aria-label',b.textContent+' · '+t.id+' '+t.title);
+  actions.append(remove,replace);
+  row.append(tag('div','num',t.id),listen,body,tag('span','duration',length(t.duration)),actions);
+  rows.set(t.id,{row,listen,remove,replace,title:t.title});markState(t);
+  return row;
+}
+function filter(){
+  const words=normalize(search.value).trim().split(/\s+/).filter(Boolean);
+  shown=tracks.filter(t=>{
+    if(group.value&&t.group!==group.value)return false;
+    if(isOn($('noise'))&&!t.noise)return false;
+    if(isOn($('marked'))&&!marks.has(t.id))return false;
+    const hay=normalize([t.id,t.title,t.note,t.group,t.noise?'шум':''].join(' '));
+    return words.every(w=>hay.includes(w));
+  });
+  queue=false;stopWait();
+  if(!shown.includes(selected)){repeat=false;select(shown[0]||null)}
+  rows.clear();$('groups').replaceChildren();
+  for(const name of groups){
+    const subset=shown.filter(t=>t.group===name);if(!subset.length)continue;
+    const section=tag('section','group'),title=tag('h2','',name);
+    title.append(tag('span','',subset.length));section.append(title);
+    for(const t of subset)section.append(renderRow(t));
+    $('groups').append(section);
+  }
+  $('empty').hidden=!!shown.length;
+  $('count').textContent='Показано '+shown.length+' из '+tracks.length;
+  $('reset').hidden=!(group.value||words.length||isOn($('noise'))||isOn($('marked')));
+  paint();counts();
+}
+search.oninput=filter;group.onchange=filter;
+for(const name of ['noise','marked'])$(name).onclick=()=>{pressed($(name),!isOn($(name)));filter()};
+$('reset').onclick=()=>{
+  group.value='';search.value='';
+  for(const name of ['noise','marked'])pressed($(name),false);
+  filter();
+};
+$('copy').onclick=async()=>{
+  const text=[['remove','Убрать'],['replace','Заменить']].map(([key,title])=>{
+    const ids=tracks.filter(t=>marks.get(t.id)===key).map(t=>t.id);
+    return ids.length?title+' — '+ids.join(', '):'';
+  }).filter(Boolean).join('\n');
+  try{await navigator.clipboard.writeText(text);tell('Итог скопирован')}
+  catch{
+    $('summary').value=text;
+    $('fallback').showModal();$('summary').focus();$('summary').select();
+  }
+};
+$('close').onclick=()=>$('fallback').close();
+document.addEventListener('keydown',e=>{
+  if(e.target.closest('input,textarea,button,select,dialog')||e.metaKey||e.ctrlKey||e.altKey||e.repeat)return;
+  if(e.code==='Space'){e.preventDefault();toggle()}
+  if(e.code==='ArrowRight')step(1);
+  if(e.code==='ArrowLeft')step(-1);
+});
+filter();
+</script>
+</body>
+</html>
