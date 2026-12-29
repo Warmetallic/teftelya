@@ -126,16 +126,6 @@ function arrangeMusic(theme) {
   musicArrangements.set(theme,arrangement);
   return arrangement;
 }
-const noiseBuffers = new WeakMap();
-function noiseSource(ac) {
-  if (!noiseBuffers.has(ac)) {
-    const buf=ac.createBuffer(1,Math.ceil(ac.sampleRate*.59),ac.sampleRate), data=buf.getChannelData(0);
-    let seed=81271;
-    for (let i=0;i<data.length;i++) {seed=(Math.imul(seed,1664525)+1013904223)>>>0; data[i]=seed/2147483648-1;}
-    noiseBuffers.set(ac,buf);
-  }
-  const s=ac.createBufferSource(); s.buffer=noiseBuffers.get(ac); s.loop=true; return s;
-}
 function envelope(ac, out, when, attack, duration, level, pluck) {
   const g=ac.createGain(), end=when+duration;
   g.gain.setValueAtTime(.00001,when);
@@ -144,10 +134,6 @@ function envelope(ac, out, when, attack, duration, level, pluck) {
   else g.gain.exponentialRampToValueAtTime(level*.70,Math.max(when+attack,end-.045));
   g.gain.exponentialRampToValueAtTime(.00001,end);
   g.connect(out); return g;
-}
-function noiseTap(ac,out,at,hz,q,length,vol) {
-  const s=noiseSource(ac), f=ac.createBiquadFilter(); f.type='bandpass'; f.frequency.value=hz; f.Q.value=q;
-  s.connect(f).connect(envelope(ac,out,at,.006,length,vol,true)); s.start(at); s.stop(at+length);
 }
 function resonantTap(ac,out,at,hz,endHz,length,vol) {
   const o=ac.createOscillator(); o.frequency.setValueAtTime(hz,at); o.frequency.exponentialRampToValueAtTime(endHz,at+length);

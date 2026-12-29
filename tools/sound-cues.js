@@ -6,20 +6,20 @@ function add(key,title,fn,note='',type='effect') {
   entries.push({key,title,group,fn,note,type});
 }
 add('steam-warning','Пар · предупреждение',biomeTell.steam,'Клапан за 0,95 с до выброса');
-add('steam','Пар · выброс',trapSound.steam,'Два слоя шипения. Тот же звук у конфорки');
+add('steam','Пар · выброс',trapSound.steam,'Тот же звук у конфорки');
 add('oven-idle','Два цикла с музыкой',()=>ovenScene(true),'Башня 3 · Тефа стоит на месте','scene');
 add('valve','Клапан без музыки',()=>ovenScene(false),'Те же два цикла отдельно','scene');
 group='Тефа';
 add('jump','Прыжок с опоры',()=>sfx.jump(4),'Тесто · первый прыжок');
 add('air','Прыжок в воздухе',()=>sfx.jump(4,'air'),'Тесто · второй и последующие прыжки');
-add('springboard','Подброс',()=>sfx.jump(4,'spring'),'Тостер и лопатка · высота тона зависит от массы');
+add('springboard','Подброс',()=>sfx.jump(4,'spring'),'Тостер и лопатка');
 add('empty','Не осталось зарядов',()=>tone(160,90,.12,'sine',.12));
 add('unstick','Отрыв от липкой миски',()=>tone(220,330,.1,'triangle',.12));
 add('hit','Потеря кусочка',sfx.hit,'В том числе от перегрева и лопастей');
 add('die','Конец попытки',sfx.die,'Падение или потеря последнего кусочка');
 add('power-ready','Берсерк готов',()=>tone(520,880,.18,'triangle',.16));
 add('power','Включение берсерка',sfx.big);
-add('smash','Разрушение ловушки',sfx.smash,'В берсерке · скоба и дополнительный удар');
+add('smash','Разрушение ловушки',sfx.smash,'Разрушение в берсерке');
 group='Посадки';
 for(const [surface,title,note] of [
   ['plate','Тарелка','Также блюдце в Чайной и обычные опоры'],
@@ -31,7 +31,7 @@ for(const [surface,title,note] of [
 add('crumble','Сыр крошится',sfx.crumble);
 group='Еда и бонусы';
 add('tomato','Помидор',()=>sfx.eat('ketchup'));
-add('pasta','Макароны',()=>sfx.eat('pasta'),'Два коротких хруста');
+add('pasta','Макароны',()=>sfx.eat('pasta'),'Подбор макарон');
 add('meat','Мясо',()=>sfx.eat('meat'),'Также муха и капля масла в берсерке');
 add('sauce','Соус · получение щита',pickupSound.sauce);
 add('shield','Соус · щит разбит',()=>tone(860,340,.14,'triangle',.12));
@@ -147,9 +147,10 @@ async function effect(fn){
 window.soundInventory=entries.map(({fn,...entry})=>entry);
 window.renderCatalogItem=async index=>{
   const {type,fn}=entries[index];
-  const oldNoise=noiseTap;
+  // The earlier release still has a separate noise generator.
+  const oldNoise=typeof noiseTap==='function'?noiseTap:null;
   let noiseLayers=0;
-  noiseTap=(...args)=>{noiseLayers++;return oldNoise(...args)};
+  if(oldNoise)noiseTap=(...args)=>{noiseLayers++;return oldNoise(...args)};
   try{
     const ch=type==='effect'?await effect(fn):await fn();
     const rate=type==='instrument'?22050:44100;
@@ -165,5 +166,5 @@ window.renderCatalogItem=async index=>{
     const bytes=new Uint8Array(samples.buffer),pieces=[];
     for(let i=0;i<bytes.length;i+=0x6000)pieces.push(btoa(String.fromCharCode(...bytes.subarray(i,i+0x6000))));
     return {pcm:pieces.join(''),rate,channels:ch.length,noiseLayers};
-  }finally{noiseTap=oldNoise;AC=null;playingMusic=null;}
+  }finally{if(oldNoise)noiseTap=oldNoise;AC=null;playingMusic=null;}
 };

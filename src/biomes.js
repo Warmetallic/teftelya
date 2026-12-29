@@ -291,7 +291,7 @@ function tickBiomeTrap(h, dt, env) {
       h.time = h.warnDuration;
       if (h.firstPour) h.firstPour = false;
       if (visible) {
-        duckMusic();
+        if (h.type !== 'steam') duckMusic();
         biomeTell[h.type]?.();
       }
     }

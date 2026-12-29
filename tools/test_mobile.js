@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const http = require('node:http');
+const vm = require('node:vm');
 const {profiles,root} = require('./mobile');
 
 async function serveBuild() {
@@ -83,9 +84,20 @@ async function testPhone(name,url,bot,language) {
     for(let i=0;i<2 && await page.evaluate(()=>__dbg.lang)!==language;i++) await tapButton('language');
     await label('play',play);
     if (language==='ru') {
-      // Instrument recordings are 22050 Hz, the two approved dough impacts are 44100 Hz.
-      await page.evaluate(()=>{
-        window.scoreNotes=0; window.foleyNotes=0; window.jumpSamples=[]; window.unexpectedSamples=[]; window.toneCount=0;
+      // Foley and jumps share 44100 Hz. Compare the actual PCM of both approved jumps.
+      const source=await fs.readFile(path.join(root,'src','jump-samples.js'),'utf8');
+      const jumps=Object.entries(vm.runInNewContext(source+'\nDOUGH_JUMPS'));
+      await page.evaluate(encoded=>{
+        const jumps=encoded.map(([name,data])=>[name,new DataView(Uint8Array.from(atob(data),c=>c.charCodeAt(0)).buffer)]);
+        function identify(buffer) {
+          const samples=buffer.getChannelData(0);
+          for (const [name,bytes] of jumps) {
+            if (bytes.byteLength!==2*samples.length) continue;
+            if (samples.every((v,i)=>v===bytes.getInt16(2*i,true)/32768)) return name;
+          }
+          return 'foley';
+        }
+        window.scoreNotes=0; window.loopCount=0; window.effectSamples=[]; window.unexpectedSamples=[]; window.toneCount=0;
         const oscillatorStart=OscillatorNode.prototype.start;
         OscillatorNode.prototype.start=function(...args) {
           window.toneCount++;
@@ -93,15 +105,15 @@ async function testPhone(name,url,bot,language) {
         };
         const start=AudioBufferSourceNode.prototype.start;
         AudioBufferSourceNode.prototype.start=function(...args) {
-          if (this.loop) window.foleyNotes++;
+          if (this.loop) window.loopCount++;
           else if (this.buffer?.sampleRate===22050) {
             window.scoreNotes++; window.scoreContext=this.context;
           } else if (this.buffer?.sampleRate===44100 && this.buffer.numberOfChannels===1) {
-            window.jumpSamples.push(this.buffer.length);
+            window.effectSamples.push(identify(this.buffer));
           } else window.unexpectedSamples.push(this.buffer?.sampleRate);
           return start.apply(this,args);
         };
-      });
+      },jumps);
       await tapButton('shop');
       await page.waitForFunction(()=>window.scoreNotes>0 && scoreContext.state==='running');
       await tapButton('shopLooks');
@@ -117,18 +129,18 @@ async function testPhone(name,url,bot,language) {
         return {x:w.offX+150*w.scale,y:w.offY+(w.height-65)*w.scale};
       });
       // Count only sounds started during each press, excluding trap and pickup cues between frames.
-      for (const frames of [6208,4436]) {
+      for (const kind of ['ground','air']) {
         await page.evaluate(()=>{
           window.addEventListener('pointerdown',()=>{
-            const {charges}=__dbg.ball, tones=toneCount, noise=foleyNotes, count=jumpSamples.length;
+            const {charges}=__dbg.ball, tones=toneCount, noise=loopCount, count=effectSamples.length;
             window.addEventListener('pointerdown',()=>{
               window.lastJump={used:charges-__dbg.ball.charges, tones:toneCount-tones,
-                noise:foleyNotes-noise, samples:jumpSamples.slice(count)};
+                noise:loopCount-noise, samples:effectSamples.slice(count)};
             },{once:true});
           },{capture:true,once:true});
         });
         await page.touchscreen.tap(jumpAudio.x,jumpAudio.y);
-        assert.deepEqual(await page.evaluate(()=>window.lastJump),{used:1,tones:0,noise:0,samples:[frames]},
+        assert.deepEqual(await page.evaluate(()=>window.lastJump),{used:1,tones:0,noise:0,samples:[kind]},
           'Each jump plays only its own dough recording');
       }
       assert.deepEqual(await page.evaluate(()=>unexpectedSamples),[], 'Unexpected audio on jump');
