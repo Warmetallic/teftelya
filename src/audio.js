@@ -1,5 +1,5 @@
 'use strict';
-// ---------- audio: синтез WebAudio, без файлов ----------
+// ---------- audio: эффекты Web Audio и записи прыжков ----------
 let AC = null, audioMuted = false, soundEnabled = true;
 function syncAudio() {
   if (!AC) return;
@@ -17,7 +17,7 @@ function audio() {
 function muteAudio() { audioMuted = true; syncAudio(); }
 function unmuteAudio() { audioMuted = false; syncAudio(); }
 function setSound(enabled) { soundEnabled = enabled; syncAudio(); }
-// The instrument bank contains mono PCM16 LE samples.
+// The instruments and jumps use mono PCM16 LE samples.
 function decodeMonoPCM(ac, encoded, rate) {
   const bytes=atob(encoded), buffer=ac.createBuffer(1,bytes.length/2,rate);
   const channel=buffer.getChannelData(0);
@@ -109,14 +109,21 @@ const trapSound = {
   grater() { rustle(2250,.14,.27); rustle(1520,.08,.19,.08); },
   fork() { tone(1140,1134,.16,'sine',.12); tone(1710,1700,.085,'sine',.06); },
 };
+const jumpBuffers=new WeakMap();
 function jumpSound(mass, kind='ground') {
-  if (kind==='air') {
-    rustle(1430,.095,.23);
-  } else {
-    const spring=kind==='spring';
-    rustle(820,.065,spring?.22:.15);
-    tone(185-mass*4,spring?365:240-mass*5,spring?.14:.085,'sine',spring?.12:.09);
+  if (kind==='spring') {
+    rustle(820,.065,.22);
+    tone(185-mass*4,365,.14,'sine',.12);
+    return;
   }
+  const ac=audio();
+  if (!ac) return;
+  if (!jumpBuffers.has(ac)) jumpBuffers.set(ac,{});
+  const buffers=jumpBuffers.get(ac);
+  const source=ac.createBufferSource();
+  source.buffer=buffers[kind] ??= decodeMonoPCM(ac,DOUGH_JUMPS[kind],44100);
+  source.connect(ac.destination);
+  source.start();
 }
 function landingSound(surface, speed) {
   const ac=audio(); if (!ac) return;

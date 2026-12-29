@@ -2,7 +2,13 @@
 // the audio clock so trap warnings and music ducking match a real run.
 async function renderSoundScene(name, rate) {
   let cues, seconds;
-  if (name==='two-rooms') {
+  if (name==='double-jump') {
+    // This is the opening jump from tower-with-effects, isolated from the music.
+    startTower(MOUSETRAP_TOWER); state='play';
+    const jump=()=>{if (!jumpTo(ball.x+30,ball.y-135)) throw Error('Expected Tefa to jump');};
+    cues=[[.20,jump],[.61,jump],[1.19,()=>landingSound('plate',515)]];
+    seconds=1.65;
+  } else if (name==='two-rooms') {
     // Match the action and impact speed to compare the sound of the two rooms.
     cues=[];
     for (const [offset,surface,hazard] of [[0,'shelf','icicle'],[4.4,'dough','flour']]) {

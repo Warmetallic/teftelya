@@ -22,7 +22,7 @@ async function main() {
     await page.goto(pathToFileURL(path.join(root,'index.html')).href);
     await page.addScriptTag({path:path.join(root,'tools','audio-scenes.js')});
     const themes=await page.evaluate(()=>Object.keys(BIOME_SCORES));
-    const scenes=['tefa-and-effects','tower-with-effects','two-rooms'];
+    const scenes=['double-jump','tefa-and-effects','tower-with-effects','two-rooms'];
     const excerpts=[], playlist=['#EXTM3U'];
     for (const theme of [...themes,...scenes]) {
       const encoded=await page.evaluate(async theme=>{

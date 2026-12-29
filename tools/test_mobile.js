@@ -83,12 +83,12 @@ async function testPhone(name,url,bot,language) {
     for(let i=0;i<2 && await page.evaluate(()=>__dbg.lang)!==language;i++) await tapButton('language');
     await label('play',play);
     if (language==='ru') {
-      // Instrument recordings are mono at 22050 Hz. The game synthesizes foley separately.
+      // Instrument recordings are 22050 Hz, the two approved dough impacts are 44100 Hz.
       await page.evaluate(()=>{
-        window.scoreNotes=0; window.foleyNotes=0; window.unexpectedSamples=[]; window.uiTaps=0;
+        window.scoreNotes=0; window.foleyNotes=0; window.jumpSamples=[]; window.unexpectedSamples=[]; window.toneCount=0;
         const oscillatorStart=OscillatorNode.prototype.start;
         OscillatorNode.prototype.start=function(...args) {
-          window.uiTaps++;
+          window.toneCount++;
           return oscillatorStart.apply(this,args);
         };
         const start=AudioBufferSourceNode.prototype.start;
@@ -96,6 +96,8 @@ async function testPhone(name,url,bot,language) {
           if (this.loop) window.foleyNotes++;
           else if (this.buffer?.sampleRate===22050) {
             window.scoreNotes++; window.scoreContext=this.context;
+          } else if (this.buffer?.sampleRate===44100 && this.buffer.numberOfChannels===1) {
+            window.jumpSamples.push(this.buffer.length);
           } else window.unexpectedSamples.push(this.buffer?.sampleRate);
           return start.apply(this,args);
         };
@@ -103,20 +105,33 @@ async function testPhone(name,url,bot,language) {
       await tapButton('shop');
       await page.waitForFunction(()=>window.scoreNotes>0 && scoreContext.state==='running');
       await tapButton('shopLooks');
-      const taps=await page.evaluate(()=>uiTaps);
+      const taps=await page.evaluate(()=>toneCount);
       await tapButton('offer_cherry');
-      assert.ok(await page.evaluate(before=>uiTaps>before,taps),'Accessory selection should sound before purchase');
+      assert.ok(await page.evaluate(before=>toneCount>before,taps),'Accessory selection should sound before purchase');
       await tapButton('backTitle');
       const shopNotes=await page.evaluate(()=>scoreNotes);
       await tapButton('play');
       await page.waitForFunction(n=>window.scoreNotes>=n+5 && scoreContext.state==='running',shopNotes);
       const jumpAudio=await page.evaluate(()=>{
         const w=__dbg.worldView;
-        return {x:w.offX+150*w.scale,y:w.offY+(w.height-65)*w.scale,foley:foleyNotes};
+        return {x:w.offX+150*w.scale,y:w.offY+(w.height-65)*w.scale};
       });
-      await page.touchscreen.tap(jumpAudio.x,jumpAudio.y);
-      await page.waitForFunction(before=>foleyNotes>before.foley && __dbg.ball.onPlatform===null,jumpAudio);
-      assert.deepEqual(await page.evaluate(()=>unexpectedSamples),[], 'Only instruments and synthesized effects should play on jump');
+      // Count only sounds started during each press, excluding trap and pickup cues between frames.
+      for (const frames of [6208,4436]) {
+        await page.evaluate(()=>{
+          window.addEventListener('pointerdown',()=>{
+            const {charges}=__dbg.ball, tones=toneCount, noise=foleyNotes, count=jumpSamples.length;
+            window.addEventListener('pointerdown',()=>{
+              window.lastJump={used:charges-__dbg.ball.charges, tones:toneCount-tones,
+                noise:foleyNotes-noise, samples:jumpSamples.slice(count)};
+            },{once:true});
+          },{capture:true,once:true});
+        });
+        await page.touchscreen.tap(jumpAudio.x,jumpAudio.y);
+        assert.deepEqual(await page.evaluate(()=>window.lastJump),{used:1,tones:0,noise:0,samples:[frames]},
+          'Each jump plays only its own dough recording');
+      }
+      assert.deepEqual(await page.evaluate(()=>unexpectedSamples),[], 'Unexpected audio on jump');
       await page.touchscreen.tap(device.viewport.width/2,await page.evaluate(()=>__dbg.worldView.offY+33*__dbg.worldView.scale));
       await page.waitForFunction(()=>__dbg.awaitTap && scoreContext.state==='suspended');
       await tapButton('pauseMenu');
