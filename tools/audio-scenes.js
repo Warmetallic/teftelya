@@ -5,6 +5,16 @@ async function renderSoundScene(name, rate) {
   if (name==='tefa-voice') {
     cues=['jump','yum','hurt','fall','power','win'].map((cue,i)=>[.12+i*.92,()=>tefaVoice(cue)]);
     seconds=5.6;
+  } else if (name==='two-rooms') {
+    // Match the action and impact speed to compare the sound of the two rooms.
+    cues=[];
+    for (const [offset,surface,hazard] of [[0,'shelf','icicle'],[4.4,'dough','flour']]) {
+      cues.push([offset+.15,()=>sfx.jump(4)],
+        [offset+.76,()=>landingSound(surface,530)],
+        [offset+1.50,()=>biomeTell[hazard]()],
+        [offset+1.50+TRAP_WARN[hazard]+.52,()=>trapSound[hazard]()]);
+    }
+    seconds=8.5;
   } else if (name==='tefa-and-effects') {
     const effects=[
       ()=>sfx.jump(4), ()=>landingSound('plate',610), ()=>sfx.eat('ketchup'),
@@ -42,7 +52,7 @@ async function renderSoundScene(name, rate) {
     seconds=10;
   }
   const ctx=AC=new OfflineAudioContext(2,Math.round(seconds*rate),rate);
-  tefaSpeech=null; quietVoiceUntil=0; voiceTake=0; nextQuietCue.jump=0; nextQuietCue.yum=0;
+  tefaSpeech=null; quietVoiceUntil=0; nextBite=false; nextQuietCue.jump=0; nextQuietCue.yum=0;
   if (name==='tower-with-effects') {
     const bus=musicBus(ctx,ctx.destination);
     playingMusic={bus,theme:tower.tp.theme};

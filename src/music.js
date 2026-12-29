@@ -160,13 +160,7 @@ function recordedNote(ac, instrument, pitch) {
   if (!musicBuffers.has(ac)) musicBuffers.set(ac,new Map());
   const cache=musicBuffers.get(ac);
   if (!cache.has(sample)) {
-    const bytes=atob(sample[1]), buffer=ac.createBuffer(1,bytes.length/2,22050);
-    const channel=buffer.getChannelData(0);
-    for (let i=0;i<channel.length;i++) {
-      const value=bytes.charCodeAt(2*i) | (bytes.charCodeAt(2*i+1)<<8);
-      channel[i]=(value>=32768?value-65536:value)/32768;
-    }
-    cache.set(sample,buffer);
+    cache.set(sample,decodeMonoPCM(ac,sample[1],22050));
   }
   return {buffer:cache.get(sample),rate:2**((pitch-sample[0])/12)};
 }

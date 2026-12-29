@@ -91,15 +91,16 @@ function launchJump(vx,vy) {
   if (ball.stuck && ball.onPlatform !== null) { // миска: первый тап отлепляет и тратит заряд, прыжка нет (спека v2.2a §6.3)
     ball.stuck = false; ball.charges--; squash(-120); jolt(ball.x+vx, ball.y, 120); tone(220, 330, 0.1, 'triangle', 0.12); return true;
   }
+  const jumpKind=ball.onPlatform===null ? 'air' : 'ground';
   ball.charges--; ball.vx = vx; ball.vy = vy; ball.onPlatform = null; run.campT = 0;
-  squash(-220); crumbs(ball.x, ball.y + ball.r * 0.8); sfx.jump(ball.mass); ball.blink = 0.08;
+  squash(-220); crumbs(ball.x, ball.y + ball.r * 0.8); sfx.jump(ball.mass,jumpKind); ball.blink = 0.08;
   return true;
 }
 // подброс тостером или лопаткой (спека v2.2a §6.2, §6.4): вертикально на LAUNCH_H, заряды полные — дальше игрок подруливает
 function launchUp() {
   jumpOwner = null;
   ball.onPlatform = null; ball.vy = -Math.sqrt(2 * GRAV * LAUNCH_H); ball.vx = 0; ball.slide = 0; ball.charges = chargesMax();
-  squash(-260); sfx.jump(ball.mass); run.campT = 0;
+  squash(-260); sfx.jump(ball.mass,'spring'); run.campT = 0;
 }
 function awardFoodCoins(kind) {
   const base = coinsFor(kind);

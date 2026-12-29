@@ -86,14 +86,10 @@ async function testPhone(name,url,bot,language) {
       // Instrument recordings are mono at 22050 Hz. The game synthesizes foley separately.
       await page.evaluate(()=>{
         window.scoreNotes=0; window.voiceNotes=0; window.foleyNotes=0;
-        const startOscillator=OscillatorNode.prototype.start;
-        OscillatorNode.prototype.start=function(...args) {
-          if (this.type==='sawtooth') window.voiceNotes++;
-          return startOscillator.apply(this,args);
-        };
         const start=AudioBufferSourceNode.prototype.start;
         AudioBufferSourceNode.prototype.start=function(...args) {
           if (this.loop) window.foleyNotes++;
+          if (!this.loop && this.buffer?.sampleRate===24000) window.voiceNotes++;
           if (!this.loop && this.buffer?.sampleRate===22050) {
             window.scoreNotes++; window.scoreContext=this.context;
           }

@@ -17,6 +17,16 @@ function audio() {
 function muteAudio() { audioMuted = true; syncAudio(); }
 function unmuteAudio() { audioMuted = false; syncAudio(); }
 function setSound(enabled) { soundEnabled = enabled; syncAudio(); }
+// Both the instrument and voice banks contain small, mono PCM16 LE samples.
+function decodeMonoPCM(ac, encoded, rate) {
+  const bytes=atob(encoded), buffer=ac.createBuffer(1,bytes.length/2,rate);
+  const channel=buffer.getChannelData(0);
+  for (let i=0;i<channel.length;i++) {
+    const value=bytes.charCodeAt(2*i) | (bytes.charCodeAt(2*i+1)<<8);
+    channel[i]=(value>=32768?value-65536:value)/32768;
+  }
+  return buffer;
+}
 function tone(f0, f1, dur, type = 'sine', vol = 0.25, delay = 0) {
   if (audioMuted) return;
   const ac = audio(); if (!ac) return;
@@ -101,8 +111,18 @@ const trapSound = {
   grater() { rustle(2250,.14,.27); rustle(1520,.08,.19,.08); },
   fork() { tone(1140,1134,.16,'sine',.12); tone(1710,1700,.085,'sine',.06); },
 };
+function jumpSound(mass, kind='ground') {
+  if (kind==='air') {
+    rustle(1430,.095,.23);
+  } else {
+    const spring=kind==='spring';
+    rustle(820,.065,spring?.22:.15);
+    tone(185-mass*4,spring?365:240-mass*5,spring?.14:.085,'sine',spring?.12:.09);
+  }
+  tefaVoice('jump',kind);
+}
 const sfx = {
-  jump: m => { rustle(930,.075,.19); tone(180 - m * 4, 330 - m * 6, .12, 'sine', .15); tefaVoice('jump'); },
+  jump: jumpSound,
   eat: foodSound,
   big: () => { tone(150,82,.27,'triangle',.20); tone(350,830,.18,'triangle',.09); tefaVoice('power'); },
   checkpoint: () => { tone(587,587,.16,'sine',.13); tone(880,880,.29,'sine',.12,.11); },
