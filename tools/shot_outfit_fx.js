@@ -1,9 +1,9 @@
 'use strict';
-// node tools/shot_outfit_fx.js — the six effects in an isolated jump and landing.
+// node tools/shot_outfit_fx.js — the eight effects in an isolated jump and landing.
 const fs=require('node:fs'),path=require('node:path');
 const assert=require('node:assert/strict');
 const {createCanvas}=require('canvas');
-const sheet=createCanvas(744,558),ctx=sheet.getContext('2d');
+const sheet=createCanvas(986,558),ctx=sheet.getContext('2d');
 const out=path.join(__dirname,'../shots');
 const d=require('./_env')(ctx,{instrument:src=>src+
   '\nexpose({drawFxIcon,drawOutfitFx,drawFittingFx,triggerLandingFx,tickOutfitFx,clearOutfitFx});'}).dbg();
@@ -12,7 +12,8 @@ global.document.createElement=()=>createCanvas(1,1);
 const options=[
   ['trailHoney','landFlour'],
   ['trailFrost','landLeaf'],
-  ['trailStars','landSugar']
+  ['trailStars','landSugar'],
+  ['trailHearts','landCitrus']
 ];
 function face(x,y,r,pose) {
   d.drawTefa(ctx,x,y,r,{t:.31,hp:{cur:4,max:4},...pose});

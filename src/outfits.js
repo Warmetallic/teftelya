@@ -17,6 +17,9 @@ const AWARDS=[
   {id:'landSugar',slot:'landing',goal:60,key:'food'},
   {id:'trailStars',slot:'trail',goal:1,key:'ace'},
   {id:'berryCrown',slot:'head',goal:3,key:'master'},
+  {id:'trailHearts',slot:'trail',goal:1,key:'daily1'},
+  {id:'landCitrus',slot:'landing',goal:3,key:'daily3'},
+  {id:'pancakeHat',slot:'head',goal:7,key:'daily7'},
 ];
 const AWARD_BY_ID=new Map(AWARDS.map(a=>[a.id,a]));
 function emptyOutfit() { return {head:'none',eyes:'none',mouth:'none',trail:'none',landing:'none'}; }
@@ -37,7 +40,9 @@ function awardProgress(profile) {
     if(e.r==='S' && Number(n)%5===0)exams++;
   }
   const collected=new Set([...profile.skins,profile.skin].filter(id=>Object.hasOwn(TAILOR_PRICES,id)));
+  const days=Object.keys(profile.daily||{}).length;
   return {first:cleared,cold:cleared,exam:cleared,grades,ace:exams,master:exams,
+    daily1:days,daily3:days,daily7:days,
     upgrades:Object.values(profile.up).reduce((a,b)=>a+b,0),collect:collected.size,food:profile.bestFood||0};
 }
 function awardItems(profile,stats=awardProgress(profile)) {

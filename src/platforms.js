@@ -6,7 +6,7 @@ const LAND_TOL = 0.35;   // доля радиуса, на которую Теф�
 const TOASTER_T = 1;   // с стоя на тостере до подброса (спека v2.2a §6.2)
 const SHELF_KEEP = 0.6, SHELF_FRICTION = 600; // полка: доля скорости полёта при посадке и торможение, px/с² (спека v2.2a §6.1)
 const CHEESE_T = 0.5, CHEESE_BACK = 3; // сыр крошится через 0.5 с после посадки и отрастает через 3 с (спека v2.1.1 §6.3)
-function panTime(tp) { return Math.max(PAN_MIN, PAN_TIME + 0.25 * ((save.up && save.up.crust) || 0) - ((tp && tp.heat) || 0)); }
+function panTime(tp) { return Math.max(PAN_MIN, PAN_TIME + 0.25 * runUpgrade('crust') - ((tp && tp.heat) || 0)); }
 function platformById(platforms, id) { return id === null || id === undefined ? null : platforms.find(p => p.id === id) || null; }
 function overPlatform(p) { return Math.abs(ball.x - p.x) <= p.w / 2 + ball.r * LAND_TOL; }
 function landOn(p) { ball.slide = (p.ice || p.type === 'shelf') ? SHELF_KEEP * ball.vx : 0; ball.stuck = p.type === 'gum'; ball.y = p.y - ball.r; ball.vy = 0; ball.vx = 0; ball.onPlatform = p.id; }

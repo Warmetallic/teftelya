@@ -1,5 +1,5 @@
 'use strict';
-// Five independently saved choices, the nine goals and their real menu routes.
+// Five independently saved choices, the award goals and their real menu routes.
 const assert=require('node:assert/strict');
 const makeEnv=require('./_env');
 const noop=()=>{};
@@ -43,7 +43,7 @@ async function locked(lang) {
     assert.ok(button('whyLocked'));assert.ok(!button('wear'));
   }
   tap('whyLocked');regions();
-  assert.equal(d.buttons.filter(b=>b.id.startsWith('award_')).length,9);
+  assert.equal(d.buttons.filter(b=>b.id.startsWith('award_')).length,12);
   for(const {id,key,slot} of d.AWARDS){
     tap('award_'+id);
     assert.equal(d.portrait[slot],id);
@@ -101,12 +101,32 @@ async function goals(){
   assert.equal(stored().outfit.mouth,'royalWhiskers');
   assert.deepEqual(stored().skins,['sprout','bow','cherry']);
   const old=d.migrate({...sample,bestFood:undefined});
-  assert.deepEqual(d.awardItems(old),d.AWARDS.map(a=>a.id).filter(id=>id!=='landSugar'));
+  assert.deepEqual(d.awardItems(old),d.AWARDS.slice(0,9).map(a=>a.id).filter(id=>id!=='landSugar'));
   assert.equal(d.awardProgress(old).master,3);
   old.log[15].r='A';
   assert.equal(d.awardProgress(old).grades,3);
   assert.equal(d.awardItems(old).includes('berryCrown'),false);
   old.log[10].r='B';assert.equal(d.awardItems(old).includes('starSpecs'),false);
+}
+async function dailyAwards(){
+  const ids=['trailHearts','landCitrus','pancakeHat'];
+  const daily={};
+  for(let n=1;n<=7;n++){
+    daily[20500+n*2]=4000+n;
+    const {d,tap,button,regions,stored}=await session({daily});
+    const unlocked=ids.slice(0,n===7?3:n>=3?2:1);
+    assert.deepEqual(d.awardItems(d.save),unlocked);
+    tap('awards');regions();
+    for(const id of ids){
+      tap('award_'+id);regions();
+      assert.equal(!!button('wear'),unlocked.includes(id));
+      if(button('wear'))tap('wear');
+    }
+    assert.deepEqual(stored().daily,daily);
+    assert.equal(d.coins(),0);assert.equal(d.save.tower,1);
+    assert.deepEqual(stored().seenAwards,unlocked);
+    assert.deepEqual(stored().outfit,{...blank,trail:ids[0],landing:unlocked[1]||'none',head:unlocked[2]||'none'});
+  }
 }
 async function finish(){
   const {d,tap,button,step,stored}=await session({tower:2,log:{1:{r:'B',t:71}}});
@@ -157,7 +177,7 @@ async function motion(wear){
 }
 (async()=>{
   for(const lang of ['ru','en','tr'])await locked(lang);
-  await mix();await goals();await finish();await pickupClearance();
+  await mix();await goals();await dailyAwards();await finish();await pickupClearance();
   assert.deepEqual(await motion(true),await motion(false),'the outfit cannot change a jump');
   console.log('test_outfits ok');
 })().catch(err=>{console.error(err);process.exitCode=1;});

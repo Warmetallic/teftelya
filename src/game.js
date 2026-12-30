@@ -33,8 +33,10 @@ function camDamp(dt) { // критически задемпфированная 
 let camY = 0, tGame = 0, camShake = 0, shakeX = 0, shakeY = 0;
 let run = null;                 // состояние забега, см. newRun()
 let god = false;                // тесты (smoke): без урона и смерти от падения
-function massMax() { return MASS_BASE + ((save.up && save.up.meat) || 0); }
-function chargesMax() { return 3 + ((save.up && save.up.charge) || 0) + (run?.parsleyTime > 0 ? 1 : 0); }
+// Never swap the saved upgrades, even briefly: a cloud write can finish during a race.
+function runUpgrade(key) { return run?.daily ? 0 : (save.up?.[key] || 0); }
+function massMax() { return MASS_BASE + runUpgrade('meat'); }
+function chargesMax() { return 3 + runUpgrade('charge') + (run?.parsleyTime > 0 ? 1 : 0); }
 // При смене высоты iframe сохраняем место Тефы в кадре и запас до опасной полосы.
 onWorldResize = (before,after) => {
   if (!tower) return;
@@ -64,10 +66,15 @@ function placeAt(p) { // появление — не посадка: миска 
 // появление после смерти или спасения god-режима: камера к Тефе — платформа, ушедшая под полосу, иначе убьёт снова (финальное ревью v2.2a)
 function respawnAt(p) { placeAt(p); camY = ball.y - standingLookAhead(); camReset(); }
 // башня N с нуля; fromCp > 0 — старт с чекпоинта сохранения (новая сессия: считается одной смертью)
-function startTower(N, fromCp = 0, replay = false) {
-  tower = buildTower(N, N <= save.legacyThrough ? 0 : save.worldSeed);
+function startTower(N, fromCp = 0, replay = false, daily = null) {
+  tower = daily ? buildDailyTower(daily) : buildTower(N, N <= save.legacyThrough ? 0 : save.worldSeed);
   refreshJournal();refreshAwards();
   roofP = tower.platforms.find(p => p.roof); run = newRun(); run.replay = replay; run.foodTotal = tower.items.length; run.bannerT = BANNER_T;
+  if (daily) {
+    run.daily = daily;
+    run.spiceUnits = 0;
+    run.hazardRng = towerRng(N, daily.seed, 72931);
+  }
   if (fromCp && !tower.platforms.some(p => p.cp === fromCp)) fromCp = 0; // битый чекпоинт из сохранения
   resetPower(); resetFlies(); resetFx(); resetPours(5); // первый налив масла не раньше 5 с
   ball.mass = massMax(); ball.r = radiusFor(ball.mass);
@@ -104,6 +111,11 @@ function launchJump(vx,vy) {
   if (ball.charges <= 0) { pulse(-60); tone(160, 90, 0.12, 'sine', 0.12); return false; }
   if (ball.stuck && ball.onPlatform !== null) { // миска: первый тап отлепляет и тратит заряд, прыжка нет (спека v2.2a §6.3)
     ball.stuck = false; ball.charges--; squash(-120); jolt(ball.x+vx, ball.y, 120); tone(220, 330, 0.1, 'triangle', 0.12); return true;
+  }
+  if (run.daily && !run.dailyStarted) {
+    if (!dailyReady()) return false;
+    run.dailyStarted = true;
+    run.dailyTick = performance.now();
   }
   const jumpKind=ball.onPlatform===null ? 'air' : 'ground';
   ball.charges--; ball.vx = vx; ball.vy = vy; ball.onPlatform = null; run.campT = 0;
@@ -200,7 +212,7 @@ function restartFromCp() {
   tGame = 0; state = 'play';
 }
 function restartTower() {
-  startTower(tower.tp.N, 0, run.replay);
+  startTower(tower.tp.N, 0, run.replay, run.daily);
   if (!run.replay) save.cp = 0;
   state = 'play';
 }
@@ -217,9 +229,12 @@ function bonusCoins(N, letter, bonusPct = 0) { return Math.round(20 * N * BONUS_
 function finishTower() {
   if (run.finished) return;
   clearMovement();
+  run.finished = true;
+  ball.x = clamp(ball.x, roofP.x - roofP.w / 2 + ball.r, roofP.x + roofP.w / 2 - ball.r); ball.y = roofP.y - ball.r; ball.vx = 0; ball.vy = 0; ball.onPlatform = roofP.id; // под экраном финиша Тефа стоит на крыше
+  if (run.daily) return completeDailyRun();
   const N = tower.tp.N, rt = ratingFor(run, tower.tp);
   const before=awardItems(save);
-  run.rating = rt; run.finished = true;
+  run.rating = rt;
   if (!run.replay) {
     run.bonus = bonusCoins(N, rt.letter, tower.tp.bonusPct);
     run.runCoins += run.bonus;
@@ -237,7 +252,6 @@ function finishTower() {
   refreshJournal();refreshAwards();
   run.awards=earnedAwards.filter(id=>!before.includes(id));
   persist();
-  ball.x = clamp(ball.x, roofP.x - roofP.w / 2 + ball.r, roofP.x + roofP.w / 2 - ball.r); ball.y = roofP.y - ball.r; ball.vx = 0; ball.vy = 0; ball.onPlatform = roofP.id; // под экраном финиша Тефа стоит на крыше
   state = 'finish'; tGame = 0;
   if (isExamTower(N) && rt.letter==='S') sfx.examSkin(); else sfx.finish(); camShake = 8; YG.gameplayStop();
 }

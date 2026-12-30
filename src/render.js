@@ -382,7 +382,7 @@ function drawDesktopNotes() {
     ctx.fillStyle='#bf9f72';ctx.fillRect(x-width/2+20,top+19,35,2);
   }
   ctx.textAlign='left';const x=left-width/2+20, inner=width-40;
-  ctx.fillStyle='#f2cf96';ctx.font='600 17px system-ui';ctx.fillText(T('tower')+' '+tp.N,x,top+47);
+  ctx.fillStyle='#f2cf96';ctx.font='600 17px system-ui';ctx.fillText(run.daily?T('daily.title'):T('tower')+' '+tp.N,x,top+47);
   ctx.fillStyle='#fff0d6';ctx.font='bold 29px Georgia,serif';
   ctx.fillText(T('theme.'+tp.theme),x,top+81,inner);
   const hint=T('hint.'+tp.theme);
@@ -398,8 +398,14 @@ function drawDesktopNotes() {
   ctx.fillText(line,x,y,inner);
   const rx=right-width/2+20;
   ctx.fillStyle='#f2cf96';ctx.font='600 17px system-ui';
-  ctx.fillText(tp.exam?T('exam.title',tp.N):T('rating')+' S',rx,top+47,inner);
-  drawRankProgress(rx,top+77,inner);
+  if (run.daily) {
+    ctx.fillText(T('daily.best'),rx,top+47,inner);
+    shopText(dailyTime(save.daily[run.daily.day]),rx,top+90,inner,32,'#fff0d6',850,'left');
+    shopText(T('daily.equal'),rx,top+125,inner,16,'#e1d6c4',600,'left');
+  } else {
+    ctx.fillText(tp.exam?T('exam.title',tp.N):T('rating')+' S',rx,top+47,inner);
+    drawRankProgress(rx,top+77,inner);
+  }
   ctx.restore();
 }
 function drawRankProgress(x, firstY, width) {
@@ -415,7 +421,11 @@ function drawRankProgress(x, firstY, width) {
 function drawHUD() { // жизни показывает сама Тефа; здесь шкала силы, кнопка берсерка, монеты, номер башни и прогресс
   drawDesktopNotes(); drawPowerMeter(); drawPickupStatus(); drawPauseControl(); if (powerReady()) drawBzBtn();
   ctx.textAlign='right';
-  if (tower.tp.exam) {
+  if (run.daily) {
+    shopBox(W-170,12,158,62,14,'rgba(39,23,19,.89)');
+    shopText(dailyTime(dailyElapsed()),W-91,41,147,26,'#ffde82',850);
+    shopText(T('daily.title'),W-91,63,143,15,'#fff0d6');
+  } else if (tower.tp.exam) {
     const needed=foodTarget(run), met=run.foodEaten>=needed;
     ctx.fillStyle='rgba(36,24,17,.83)';rrect(W-193,12,181,62,13);ctx.fill();
     ctx.fillStyle=met?'#aaf4b4':'#ffe08a';ctx.font='800 19px system-ui';
@@ -435,9 +445,13 @@ function drawHUD() { // жизни показывает сама Тефа; зд�
   if (run.bannerT > 0) { // плашка «Башня N · Тема» при старте башни, гаснет последние 0.5 с
     ctx.globalAlpha = clamp(run.bannerT / 0.5, 0, 1); ctx.font = '900 30px system-ui, sans-serif';
     ctx.lineJoin = 'round'; ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(20,12,8,0.7)'; ctx.fillStyle = '#fff';
-    const s = T('tower') + ' ' + tower.tp.N + ' · ' + T('theme.' + tower.tp.theme);
+    const s = run.daily ? T('theme.'+tower.tp.theme) : T('tower') + ' ' + tower.tp.N + ' · ' + T('theme.' + tower.tp.theme);
     ctx.strokeText(s, W / 2, worldView.height * 0.3); ctx.fillText(s, W / 2, worldView.height * 0.3);
-    if (tower.tp.mods.length || tower.tp.exam) {
+    if (run.daily && !run.dailyStarted) {
+      ctx.font='700 18px system-ui';ctx.fillStyle='#ffe08a';
+      ctx.strokeText(T('daily.jump'),W/2,worldView.height*.3+30,W-36);
+      ctx.fillText(T('daily.jump'),W/2,worldView.height*.3+30,W-36);
+    } else if (tower.tp.mods.length || tower.tp.exam) {
       ctx.font = '700 17px system-ui'; ctx.fillStyle = '#ffe08a';
       const mods = [tower.tp.exam && T(run.replay?'replay.title':'exam'), modifiersText(tower.tp)].filter(Boolean).join(' · ');
       ctx.strokeText(mods, W / 2, worldView.height * .3 + 30, W - 28); ctx.fillText(mods, W / 2, worldView.height * .3 + 30, W - 28);

@@ -5,11 +5,13 @@ const FLY_UP = 0.4; // вверх муха летит не быстрее это
 const KNIFE_REST = 1.2, KNIFE_WIND = 0.6, KNIFE_STRIKE = 0.3; // сумма = KNIFE_CYCLE
 // BLADES_R (радиус лопастей) задаёт tower.js: генератор ищет лопастям место с учётом их размера
 let flies = []; // мухи живут отдельно от раскладки башни: их спавнит политика, а не генератор
-function flyChase() { return Math.max(FLY_CHASE_MIN, FLY_CHASE - 0.3 * ((save.up && save.up.repel) || 0)); }
+function flyChase() { return Math.max(FLY_CHASE_MIN, FLY_CHASE - 0.3 * runUpgrade('repel')); }
+// A daily run owns a fresh stream, independent of random particles, outfit and sound.
+function hazardRandom() { return run?.hazardRng ? run.hazardRng() : Math.random(); }
 function spawnFly(fromLeft) {
-  const left = fromLeft === undefined ? Math.random() < 0.5 : fromLeft;
+  const left = fromLeft === undefined ? hazardRandom() < 0.5 : fromLeft;
   trapSound.fly();
-  flies.push({ type: 'fly', x: left ? -30 : W + 30, y: ball.y - 100, side: left ? -1 : 1, warnT: FLY_WARN, chaseT: 0, phase: Math.random() * 6.28, gone: false });
+  flies.push({ type: 'fly', x: left ? -30 : W + 30, y: ball.y - 100, side: left ? -1 : 1, warnT: FLY_WARN, chaseT: 0, phase: hazardRandom() * 6.28, gone: false });
 }
 function resetFlies() { flies = []; }
 // политика влёта (спека v2.1.1 §4.4): лень — гарантированно; скрытая серия ≥ 6 — по шансу, полная шкала (doubled) его удваивает;
@@ -18,7 +20,7 @@ function flyWanted(dt, streakN, campT, berserk, doubled, swarm = false, meals = 
   if (berserk || flies.length >= FLY_MAX + (swarm ? 2 : 0)) return false;
   if (swarm && meals >= 3) return true;
   if (campT >= (swarm ? CAMP_T * 0.6 : CAMP_T)) return true;
-  if (streakN >= (swarm ? 3 : 6)) return Math.random() < dt * (swarm ? 2.4 : 1) * Math.min(0.4, 0.08 + 0.02 * Math.max(0, streakN - 6)) * (doubled ? 2 : 1);
+  if (streakN >= (swarm ? 3 : 6)) return hazardRandom() < dt * (swarm ? 2.4 : 1) * Math.min(0.4, 0.08 + 0.02 * Math.max(0, streakN - 6)) * (doubled ? 2 : 1);
   return false;
 }
 function knifePhase(t) { // t → { phase, k } где k — 0..1 внутри фазы
@@ -35,6 +37,8 @@ function knifeY(h) { // верх лезвия: пауза наверху (by), �
 // В берсерке муха съедается (eaten — game.js лечит на кусок), нож и лопасти ломаются (smash). Масло — updatePours ниже.
 function updateHazards(dt, hazards, env) {
   const ev = [], tp = env.tp, R = ball.r;
+  // A shorter phone frame must not delay the start of a cyclic knife or blade.
+  const activeRange = (tp.daily ? H : worldView.height) + 100;
   for (const f of flies) {
     if (f.gone) continue;
     const sp = tp.flySpeed, up = FLY_UP * sp;
@@ -52,7 +56,7 @@ function updateHazards(dt, hazards, env) {
       // После взведения защёлка доходит до конца, даже если Тефа за это время ушла далеко.
       const event = tickMousetrap(h, dt, env);
       if (event) ev.push(event);
-    } else if (Math.abs(h.y - ball.y) > worldView.height + 100) {
+    } else if (Math.abs(h.y - ball.y) > activeRange) {
       continue;
     } else if (h.type === 'tape' || TOOL_CYCLE[h.type]) {
       const event = tickWorkshopTrap(h, dt, env);
@@ -107,9 +111,9 @@ function updatePours(dt, env) {
   if (env.grounded !== false) pourT -= dt;
   if (pourT <= 0) { // столб рядом с Тефой или чуть впереди по ходу; с башни 6 иногда второй налив через 0.4 с в другом столбе
     trapSound.oil();
-    startPour(ball.x + ball.vx * 0.3 + (Math.random() * 200 - 100));
-    if (N >= 6 && Math.random() < 0.3) startPour(ball.x + (Math.random() < 0.5 ? -1 : 1) * (120 + Math.random() * 80), 0.4);
-    pourT = pourInterval(N) + (Math.random() * 2 - 1);
+    startPour(ball.x + ball.vx * 0.3 + (hazardRandom() * 200 - 100));
+    if (N >= 6 && hazardRandom() < 0.3) startPour(ball.x + (hazardRandom() < 0.5 ? -1 : 1) * (120 + hazardRandom() * 80), 0.4);
+    pourT = pourInterval(N) + (hazardRandom() * 2 - 1);
   }
   for (const p of pours) {
     if (p.warnT > 0) { p.warnT -= dt; continue; }

@@ -54,7 +54,10 @@ function rrect(x, y, w, h, r) {
   ctx.quadraticCurveTo(x, y + h, x, y + h - r); ctx.lineTo(x, y + r); ctx.quadraticCurveTo(x, y, x + r, y); ctx.closePath();
 }
 // хуки для headless-тестов; каждый модуль добавляет свои
-const DBG = window.__dbg = {};
+const DBG = {};
+const localGame = typeof location==='undefined' || location.protocol==='file:' ||
+  ['localhost','127.0.0.1','[::1]'].includes(location.hostname);
+if (localGame) window.__dbg = DBG;
 // expose: копирует и обычные значения, и геттеры/сеттеры (Object.assign вызвал бы геттер один раз и сохранил снимок)
 function expose(o) { Object.defineProperties(DBG, Object.getOwnPropertyDescriptors(o)); }
 expose({ view, worldView, toGame, fieldBounds, resize });

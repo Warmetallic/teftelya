@@ -101,7 +101,7 @@ function drawFxIcon(id,x,y,scale=1) {
   if(id==='landSugar') {
     for(let i=0;i<6;i++)outfitGlyph(id,-19+(i%3)*17+(i>2?4:0),i>2?6:-7,1.42,i%2?-.83:.55,i);
   } else {
-    const spray=id==='landFlour' || id==='landLeaf';
+    const spray=lookSlot(id)==='landing';
     outfitGlyph(id,-19,spray?4:10,.66,-.48,0);
     outfitGlyph(id,18,spray?4:-9,.72,.44,1);
     outfitGlyph(id,0,0,1.4,-.14,2);
@@ -138,6 +138,25 @@ function outfitGlyph(id,x,y,s,angle,i,opacity=1) {
     }
     ctx.closePath();trapFinish('#ffcf42','#165856',2.2);
     biomeEllipse(-2,-2.5,1.4,2.6,'#fff7cd',.5);
+  } else if(id==='trailHearts') {
+    ctx.beginPath();ctx.moveTo(0,10);
+    ctx.bezierCurveTo(-3,7,-11,2,-10,-4);
+    ctx.bezierCurveTo(-9,-10,-3,-11,0,-6);
+    ctx.bezierCurveTo(3,-11,9,-10,10,-4);
+    ctx.bezierCurveTo(11,2,3,7,0,10);ctx.closePath();
+    trapFinish(i%2?'#ff739b':'#fb3b71','#821337',1.8);
+    biomeEllipse(-5,-4,1.65,2.4,'#fff5ed',.58);
+    trapLine([[2,5],[5,2]],'#e71a52',1.6);
+  } else if(id==='landCitrus') {
+    ctx.beginPath();ctx.arc(0,-4,11,0,Math.PI);ctx.closePath();
+    trapFinish('#ff9d16','#99411b',1.7);
+    ctx.beginPath();ctx.arc(0,-4,9,0,Math.PI);ctx.closePath();
+    ctx.fillStyle='#fff4c0';ctx.fill();
+    for(let j=0;j<4;j++) {
+      ctx.beginPath();ctx.moveTo(0,-3);
+      ctx.arc(0,-3,7.05,j*Math.PI/4+.075,(j+1)*Math.PI/4-.075);
+      ctx.closePath();ctx.fillStyle=j%2?'#ff7719':'#ffb522';ctx.fill();
+    }
   } else if(id==='landFlour') {
     ctx.beginPath();ctx.moveTo(-6,6);
     ctx.bezierCurveTo(-13,6,-13,-3,-7,-4);

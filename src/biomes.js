@@ -148,8 +148,8 @@ function tickMousetrap(h, dt, env) {
     h.phase = 'spent';
   }
 }
-function biomeRules(N, worldSeed) {
-  const { effect } = BIOMES[themeFor(N).id];
+function biomeRules(N, worldSeed, theme = themeFor(N).id) {
+  const { effect } = BIOMES[theme];
   const effects = {}, mods = [], rng = towerRng(N, worldSeed, 5071);
   if (effect) effects[effect] = true;
   const pool = Object.keys(MOD_BONUS).filter(key => key !== effect);
@@ -166,10 +166,10 @@ function biomeRules(N, worldSeed) {
 }
 function populateBiome(level, worldSeed) {
   const { tp, hazards, platforms, items } = level;
-  Object.assign(tp, biomeRules(tp.N, worldSeed));
+  Object.assign(tp, biomeRules(tp.N, worldSeed, tp.theme));
   const R = towerRng(tp.N, worldSeed, 1601);
   const firstVisit = (tp.theme === 'tea' || tp.theme === 'smokehouse') &&
-    towerMilestones().some(u => u.type === tp.theme && u.tower === tp.N);
+    (tp.daily || towerMilestones().some(u => u.type === tp.theme && u.tower === tp.N));
   for (const p of platforms) {
     if (firstVisit && (p.start || p.lesson)) p.teachingSurface = true;
     p.ice = !p.teachingSurface && !!tp.effects.ice && p.room !== 'safe' && p.room !== 'pantry';

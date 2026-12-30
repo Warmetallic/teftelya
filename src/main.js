@@ -154,9 +154,13 @@ function onTap(x, y) {
     unmuteAudio();
     clearButtons();
     if (openMenu) {
-      if (run.replay) exitExam();
+      if (run.daily) returnToDaily();
+      else if (run.replay) exitExam();
       else { runInMenu = true; state = 'title'; }
-    } else YG.gameplayStart();
+    } else {
+      if (run.daily) run.dailyTick=performance.now();
+      YG.gameplayStart();
+    }
     return;
   }
   if (state === 'play') { // тап по кнопке берсерка (видна при полной шкале) — суперсила, иначе прыжок в точку (тап по боковой зоне = у края поля)
@@ -176,6 +180,7 @@ function onTap(x, y) {
     YG.gameplayStart();
   }
   else if (b.id === 'play') goPlay('start');
+  else if (b.id.startsWith('daily')) dailyTap(b.id);
   else if (b.id === 'exams') openExams();
   else if (b.id === 'examsPrev') examPage--;
   else if (b.id === 'examsNext') examPage++;
@@ -278,6 +283,8 @@ window.addEventListener('keydown', e => {
   if (awaitTap) { onTap(W / 2, H / 2); return; }
   if (pauseKey) {
     if (state==='wardrobe') { closeWardrobe(); clearButtons(); }
+    else if (state==='daily') { state='title';clearButtons(); }
+    else if (run.daily && (state==='finish'||state==='dead')) { returnToDaily(); clearButtons(); }
     else if (state==='exams') { exitExam(); clearButtons(); }
     else if (state==='play') onTap(PAUSE_BTN.x,PAUSE_BTN.y);
     return;
@@ -290,7 +297,7 @@ window.addEventListener('keydown', e => {
     return;
   }
   if (jump) {
-    const id = state === 'title' ? 'play' : run.replay ? (run.rating?.letter==='S' ? 'exitExam' : 'restart')
+    const id = state === 'title' ? 'play' : state==='daily' || run.daily ? 'dailyPlay' : run.replay ? (run.rating?.letter==='S' ? 'exitExam' : 'restart')
       : state === 'dead' ? (run.cp > 0 ? 'cp' : 'restart') : 'next';
     const b = buttons.find(b => b.id === id);
     if (b) onTap(b.x, b.y);
@@ -303,7 +310,7 @@ window.addEventListener('keyup', e=>{
 // --- кадр ---
 function draw() {
   // The shop and fitting room cover the entire canvas.
-  if (state!=='shop' && state!=='wardrobe') {
+  if (state!=='shop' && state!=='wardrobe' && state!=='daily') {
     beginField(worldView);
     drawBg();
     ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, worldView.height); ctx.clip(); ctx.translate(shakeX, shakeY);
@@ -313,6 +320,7 @@ function draw() {
   }
   beginField();
   if (state === 'title') titleScreen();
+  if (state === 'daily') dailyScreen();
   if (state === 'exams') examsScreen();
   if (state === 'wardrobe') wardrobeScreen();
   if (state === 'shop') shopScreen();
@@ -325,7 +333,11 @@ let last = performance.now();
 function frame(now) {
   const dt = Math.min(0.033, Math.max(0, (now - last) / 1000)); last = now;
   if (booted) {
-    if (!paused && !awaitTap && !adBusy && !runInMenu) { update(dt); sessionT += dt; }
+    if (!paused && !awaitTap && !adBusy && !runInMenu) {
+      if (state==='play' && run.daily) advanceDaily(now);
+      else if (state!=='daily') update(dt);
+      sessionT += dt;
+    }
     if (state==='shop' || state==='wardrobe') updateMusic('kitchen',.46);
     else updateMusic(state === 'play' ? tower.tp.theme : null);
     draw();

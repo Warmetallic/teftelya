@@ -78,6 +78,9 @@ async function testPhone(name,url,bot,language) {
     const startTower=await page.evaluate(()=>__dbg.tower.tp.N);
     if(name==='iphone') {
       assert.equal(startTower,2);
+      assert.equal(Object.keys(incoming.daily).length,1);
+      assert.deepEqual(await page.evaluate(()=>__dbg.save.daily),incoming.daily);
+      assert.equal(await page.evaluate(()=>__dbg.save.outfit.trail),'trailHearts');
       assert.equal(await wallet(),incoming.earned-incoming.spent);
       assert.ok(Object.values(incoming.up).some(level=>level>0));
       assert.deepEqual(await page.evaluate(()=>__dbg.save.up),incoming.up);
@@ -319,6 +322,41 @@ async function testPhone(name,url,bot,language) {
       assert.equal(await page.evaluate(()=>__dbg.save.outfit.eyes),'glasses');
       assert.equal(await page.evaluate(()=>__dbg.save.outfit.trail),'trailFrost');
     }
+    // Finish a different day in each engine using only the isolated test SDK.
+    // The following browser must receive both the day and the equipped reward.
+    const today=Date.UTC(2026,11,name==='android'?30:31)/86400000;
+    await page.evaluate(day=>{
+      const sdk=__dbg.YG.ysdk;
+      sdk.serverTime=()=>day*86400000+3600000;
+      sdk.isAvailableMethod=async()=>true;
+      let own;
+      sdk.leaderboards={
+        getPlayerEntry:async()=>{if(!own)throw {code:'LEADERBOARD_PLAYER_NOT_PRESENT'};return own;},
+        setScore:async(name,score)=>{own={rank:1,score,player:{publicName:'Test'}};},
+        getEntries:async()=>({entries:own?[own]:[],userRank:own?1:0}),
+      };
+    },today);
+    await page.addScriptTag({content:'{const module={exports:{}};'+bot+'\nwindow.mobileBot=module.exports;}'});
+    await tapButton('daily');
+    await page.waitForFunction(()=>__dbg.dailyView?.board.status==='ok');
+    await tapButton('dailyPlay');
+    await page.waitForFunction(()=>__dbg.run.daily && __dbg.state==='play');
+    assert.equal(await page.evaluate(()=>__dbg.run.time),0);
+    const race=await page.evaluate(()=>mobileBot.climbLive(__dbg));
+    assert.equal(race.state,'finish');
+    await page.waitForFunction(()=>__dbg.dailyView.board.mine?.cs===__dbg.run.dailyCs);
+    if(name==='android')await tapButton('dailyWear');
+    await tapButton('dailyHome');
+    await tapButton('dailyBack');
+    await page.waitForFunction(()=>__dbg.state==='title');
+    assert.equal(await wallet(),balance);
+    assert.deepEqual(await page.evaluate(()=>[__dbg.save.tower,__dbg.save.cp]),name==='android'?[2,1]:[6,0]);
+    await page.waitForFunction(async day=>{
+      const data=await readTestProfile();
+      return data.daily?.[day] && data.outfit.trail===__dbg.save.outfit.trail;
+    },today);
+    assert.equal(Object.keys(cloud.daily).length,name==='android'?1:2);
+    console.log('Daily',name,language,cloud.daily[today],cloud.outfit.trail);
     if (language==='ru') {
       // The local example has its own missed exam, isolated from this campaign.
       const saved=await page.evaluate(()=>localStorage.getItem('teft_save'));
@@ -340,7 +378,7 @@ async function testPhone(name,url,bot,language) {
       assert.deepEqual(cloud,cloudBefore);
       await page.goto(url+'/outfit-preview.html');
       await page.waitForFunction(()=>window.__dbg?.state==='wardrobe' && __dbg.buttons.some(b=>b.id==='slot_head'));
-      assert.equal(await page.evaluate(()=>__dbg.awardItems(__dbg.save).length),9);
+      assert.equal(await page.evaluate(()=>__dbg.awardItems(__dbg.save).length),12);
       await tapButton('slot_eyes');await tapButton('removeItem');
       assert.equal(await page.evaluate(()=>__dbg.save.outfit.eyes),'none');
       assert.equal(await page.evaluate(()=>__dbg.save.outfit.head),'berryCrown');

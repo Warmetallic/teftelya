@@ -66,9 +66,9 @@ async function cosmeticsShelf(lang) {
   assert.equal(saved.spent,Object.values(prices).reduce((sum,n)=>sum+n,0));
   assert.equal(saved.spent,16620);
   const balance=d.coins();
-  tap('wardrobe');tap('skinNext');tap('wearItem_teacup');
+  tap('wardrobe');tap('wearItem_teacup');tap('skinNext');tap('wearItem_dragon');
   assert.equal(d.save.skin,'none','page changes only preview the outfit');
-  tap('wear');assert.equal(d.save.skin,'teacup');
+  tap('wear');assert.equal(d.save.skin,'dragon');
   tap('skinPrev');tap('clearOutfit');
   assert.equal(d.save.skin,'none');assert.equal(d.coins(),balance);
   tap('backShop');assert.equal(d.state,'shop');tap('backTitle');

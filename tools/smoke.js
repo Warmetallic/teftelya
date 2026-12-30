@@ -167,6 +167,7 @@ async function runNoReward(opts) {
       ['yandex.ru', '?tower=3', 1, 'на площадке параметр не действует'], ['127.0.0.1', '?tower=abc', 1, 'мусор в параметре — башня из сохранения'], ['127.0.0.1', '', 1, 'без параметра — башня из сохранения']]) {
     global.location = { hostname: host, search, protocol: 'http:' };
     const g = require('./_env')(ctx, { dist }); await g.boot(); const d = g.dbg();
+    if (host === 'yandex.ru') assert.equal(window.__dbg, undefined, 'на площадке отладка недоступна');
     assert.strictEqual(d.tower.tp.N, want, msg); assert.strictEqual(d.state, 'title'); assert.strictEqual(d.save.tower, 1, 'сохранение параметром не меняется');
   }
   delete global.location;

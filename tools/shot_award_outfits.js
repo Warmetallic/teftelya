@@ -5,12 +5,13 @@ const assert=require('node:assert/strict');
 const {createCanvas}=require('canvas');
 const makeEnv=require('./_env');
 const out=path.resolve(__dirname,'../shots');
-const sheet=createCanvas(960,792),ctx=sheet.getContext('2d');
+const sheet=createCanvas(960,1122),ctx=sheet.getContext('2d');
 const d=makeEnv(ctx,{instrument:s=>s+'\nexpose({drawSkin, drawPosedSkin});'}).dbg();
 global.document.createElement=()=>createCanvas(1,1);
 const awards=['berryCrown','starSpecs','royalWhiskers'];
 const outfits=[awards,['dragon','starSpecs','royalWhiskers'],['pilot','glasses','royalWhiskers'],
-  ['cowboy','starSpecs','mustache'],['exam_30','shades','royalWhiskers'],['berryCrown','glasses','mustache']];
+  ['cowboy','starSpecs','mustache'],['exam_30','shades','royalWhiskers'],['berryCrown','glasses','mustache'],
+  ['pancakeHat'],['pancakeHat','starSpecs','royalWhiskers'],['pancakeHat','glasses','mustache']];
 const box=(x,y,w,h,fill)=>{ctx.beginPath();ctx.roundRect(x,y,w,h,17);ctx.fillStyle=fill;ctx.fill();};
 ctx.fillStyle='#321e19';ctx.fillRect(0,0,sheet.width,sheet.height);
 for(const [i,id] of awards.entries()) {
@@ -33,10 +34,10 @@ fs.mkdirSync(out,{recursive:true});
 fs.writeFileSync(path.join(out,'award_outfits.png'),sheet.toBuffer());
 
 // The eye centres and the smile must remain visible through the three awards.
-for(const mass of [1,4,8]){
+for(const head of ['berryCrown','pancakeHat'])for(const mass of [1,4,8]){
   const r=d.radiusFor(mass), rd=r*d.TEFA_FIT;
   ctx.clearRect(0,0,240,240);
-  for(const id of awards)d.drawPosedSkin(id,120,120,r,{});
+  for(const id of [head,...awards.slice(1)])d.drawPosedSkin(id,120,120,r,{});
   const face=ctx.getImageData(0,0,240,240).data;
   for(let y=-32;y<=40;y++)for(let x=-42;x<=42;x++){
     const eye=Math.hypot(Math.abs(x+.5)-.30*rd,y+.5+.07*rd)<=.15*rd;
@@ -47,10 +48,10 @@ for(const mass of [1,4,8]){
 // Verify the tallest new silhouette through the range of take-off and landing
 // poses. Seven dots include the temporary bonus for parsley.
 let tested=0;
-for(const mass of [1,4,8])for(const tilt of [-.35,-.2,0,.2,.35])for(const sq of [-.2,-.065,0,.13]){
+for(const head of ['berryCrown','pancakeHat'])for(const mass of [1,4,8])for(const tilt of [-.35,-.2,0,.2,.35])for(const sq of [-.2,-.065,0,.13]){
   const r=d.radiusFor(mass);
   ctx.clearRect(0,0,320,280);
-  for(const id of awards)d.drawPosedSkin(id,160,185,r,{tilt,sx:1+sq,sy:1-sq});
+  for(const id of [head,...awards.slice(1)])d.drawPosedSkin(id,160,185,r,{tilt,sx:1+sq,sy:1-sq});
   const top=Math.round(185-1.16*r-27-Math.max(0,-sq)*r*2.55);
   const area=ctx.getImageData(0,top-5,320,11).data;
   for(let cx=118;cx<=202;cx+=7)for(let y=-4;y<=4;y++)for(let x=-4;x<=4;x++){

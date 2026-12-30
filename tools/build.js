@@ -44,6 +44,7 @@ startBoot().then(() => {
   const outfit = {head:'berryCrown',eyes:'starSpecs',mouth:'royalWhiskers',trail:'trailStars',landing:'landSugar'};
   Object.assign(save,migrate({v:SAVE_VERSION,worldSeed:42,tower:16,up:{meat:1,crust:2},
     skins:Object.keys(TAILOR_PRICES),skin:outfit.head,outfit,bestFood:89,
+    daily:{20501:5500,20502:5460,20503:5234,20504:5412,20505:5311,20506:5200,20507:5100},
     log:{5:{r:'S',t:71},10:{r:'S',t:105},15:{r:'S',t:144}}}));
   startTower(16,0);
   openWardrobe();

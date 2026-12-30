@@ -50,8 +50,8 @@ function buildTower(N, worldSeed = 0) {
   }
   return generateTower(N, worldSeed, true);
 }
-function generateTower(N, worldSeed, earlyLesson) {
-  const tp = towerParams(N), R = towerRng(N, worldSeed, 17), rr = (a, b) => a + R() * (b - a), ri = (a, b) => a + Math.floor(R() * (b - a + 1));
+function generateTower(N, worldSeed, earlyLesson, tp = towerParams(N)) {
+  const R = towerRng(N, worldSeed, 17), rr = (a, b) => a + R() * (b - a), ri = (a, b) => a + Math.floor(R() * (b - a + 1));
   const platforms = [], hazards = [], items = [], path = [];
   let id = 0, hid = 1, lastBlades = -99;
   const knifeSlots = []; // пропасти без ножа: из первой берётся гарантированный нож башни
@@ -154,7 +154,7 @@ function generateTower(N, worldSeed, earlyLesson) {
       else cur = steps(cur, ri(3, 5), lim);
     }
     const top = cpRow === tp.rows ? add(cpRow, 'plate', W / 2, 360, { roof: true }) :
-      cpRow % CP_EVERY === 0 ? add(cpRow, 'plate', W / 2, 240, { cp: cpRow / CP_EVERY }) : rest(cpRow,W/2);
+      !tp.daily && cpRow % CP_EVERY === 0 ? add(cpRow, 'plate', W / 2, 240, { cp: cpRow / CP_EVERY }) : rest(cpRow,W/2);
     cur = walk(top);
     if (cpRow === tp.baseRows) break;
   }
@@ -171,8 +171,8 @@ function generateTower(N, worldSeed, earlyLesson) {
   // На стыке с чекпоинтом или крышей тоже соблюдаем лимит пустых рядов.
   // Новые тарелки добавляем после разметки, сохраняя номера опор, доски и поток случайных чисел.
   const boardId = id;
-  if (N < 5 && N > save.oldBiomesThrough) {
-    if (N === 1) id++; // этот номер уже принадлежит учебной доске
+  if (N < 5 && (tp.daily || N > save.oldBiomesThrough)) {
+    if (tp.theme === 'kitchen') id++; // этот номер уже принадлежит учебной доске
     for (let i = path.length - 1; i > 0; i--) {
       const a = platforms[path[i-1]], b = platforms[path[i]];
       if (b.row - a.row <= tp.gapMax + 1) continue;
@@ -208,7 +208,7 @@ function generateTower(N, worldSeed, earlyLesson) {
   const built = { tp, platforms, hazards, items, path };
   populateBiome(built, worldSeed);
   built.pickups = placePickups(built, worldSeed);
-  if (N >= 13 && N > save.oldBiomesThrough) {
+  if (tp.daily || (N >= 13 && N > save.oldBiomesThrough)) {
     // У площадки отдыха должен быть хотя бы один свободный выход. Сохраняем
     // первый нож в цепочке, а на доске и в месте патруля крысы оставляем их собственную угрозу.
     const rats = new Set(hazards.filter(h => h.type === 'rat').map(h => h.host));

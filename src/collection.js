@@ -31,14 +31,14 @@ function showAwards(target) {
   const fallback=AWARDS.find(a=>!earnedAwards.includes(a.id)) || AWARDS[0];
   const id=target || unseenAwards[0] || awardPick || fallback.id;
   pickLook(id);
-  // All nine rewards are visible together. A single write acknowledges them.
+  // All rewards are visible together. A single write acknowledges them.
   if(unseenAwards.length){
     save.seenAwards=earnedAwards.slice();
     refreshAwards();
     persist();
   }
 }
-function openWardrobe(awards=false) {
+function openWardrobe(awards=false,selectedAward=null) {
   collectionOrigin={screen:state,pose:fittingPose};
   state='wardrobe';fittingPose=0;
   refreshAwards();
@@ -47,7 +47,7 @@ function openWardrobe(awards=false) {
   pickSlot(lookSlot(start),start);
   if(awards) {
     const fresh=collectionOrigin.screen==='finish' ? run.awards?.find(id=>unseenAwards.includes(id)) : null;
-    showAwards(fresh);
+    showAwards(AWARD_BY_ID.has(selectedAward)?selectedAward:fresh);
   }
 }
 function closeWardrobe() {
@@ -199,21 +199,21 @@ function drawAchievements({left,width,cell},stats){
   shopText(T('award.'+AWARD_BY_ID.get(awardPick).key),left,398,width*.56,20,'#ffe3bd',800,'left');
   shopText(T('category.'+lookSlot(awardPick)),left+width,398,width*.42,17,'#ffdda0',700,'right');
   AWARDS.forEach((a,i)=>{
-    const x=left+cell/2+(cell+10)*(i%3),y=465+Math.floor(i/3)*125;
+    const x=left+cell/2+(cell+10)*(i%3),y=451+Math.floor(i/3)*94;
     const done=earnedAwards.includes(a.id),value=Math.min(a.goal,stats[a.key]);
-    collectionCard(x,y,cell,114,awardPick===a.id);
-    drawLookIcon(a.id,x,y-22,1.03);
-    if(done)smallCheck(x+cell/2-16,y-40);
-    else tinyLock(x+cell/2-16,y-40);
-    shopText(T('award.'+a.key),x,y+14,cell-12,17,'#48291a',800);
+    collectionCard(x,y,cell,84,awardPick===a.id);
+    drawLookIcon(a.id,x,y-20,.89);
+    if(done)smallCheck(x+cell/2-16,y-26);
+    else tinyLock(x+cell/2-16,y-26);
+    shopText(T('award.'+a.key),x,y+12,cell-12,17,'#48291a',800);
     const activeLabel=['trail','landing'].includes(a.slot)?'look.active':'equipped';
-    if(done)shopText(T(isWorn(a.id)?activeLabel:'look.unlocked'),x,y+39,cell-15,16,'#1d604c',750);
+    if(done)shopText(T(isWorn(a.id)?activeLabel:'look.unlocked'),x,y+32,cell-15,16,'#1d604c',750);
     else {
       const w=cell-71,px=x-cell/2+11;
-      shopBox(px,y+29,w,8,4,'#dfc39a');
-      if(value)shopBox(px,y+29,w*value/a.goal,8,4,'#36836d');
-      shopText(value+'/'+a.goal,x+cell/2-9,y+39,47,15,'#6a4328',800,'right');
+      shopBox(px,y+23,w,8,4,'#dfc39a');
+      if(value)shopBox(px,y+23,w*value/a.goal,8,4,'#36836d');
+      shopText(value+'/'+a.goal,x+cell/2-9,y+32,47,15,'#6a4328',800,'right');
     }
-    buttons.push({id:'award_'+a.id,x,y,w:cell,h:114,label:T('award.'+a.key),sub:skinName(a.id)});
+    buttons.push({id:'award_'+a.id,x,y,w:cell,h:84,label:T('award.'+a.key),sub:skinName(a.id)});
   });
 }

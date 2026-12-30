@@ -39,8 +39,12 @@ module.exports = function makeEnv(ctx, opts = {}) {
   let cb = null, t = 0;
   global.requestAnimationFrame = f => { cb = f; };
   global.performance = { now: () => t };
-  // Optional test-only observers live inside this isolated copy of the game.
-  eval(opts.instrument ? opts.instrument(src) : src);
+  // Capture the test hooks inside this copy even when simulating a hosted
+  // build, where the game must not expose debug controls to the browser.
+  delete global.__dbg;
+  let debugHooks;
+  const instrumented = opts.instrument ? opts.instrument(src) : src;
+  eval(instrumented.replace('const DBG = {};','const DBG = debugHooks = {};'));
   const flush = async (n = 8) => { for (let i = 0; i < n; i++) await new Promise(r => setTimeout(r, 2)); };
   return {
     step: () => { t += 16; const f = cb; cb = null; if (f) f(t); },
@@ -52,8 +56,8 @@ module.exports = function makeEnv(ctx, opts = {}) {
     hide: () => { global.document.hidden = true; const f = listeners['doc:visibilitychange']; if (f) f({}); },
     show: () => { global.document.hidden = false; const f = listeners['doc:visibilitychange']; if (f) f({}); },
     flush,
-    boot: async () => { await window.__dbg.startBoot(); await flush(); },
-    dbg: () => window.__dbg,
+    boot: async () => { await debugHooks.startBoot(); await flush(); },
+    dbg: () => debugHooks,
     store,
   };
 };

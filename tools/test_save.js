@@ -7,7 +7,13 @@ const ctx = new Proxy({}, { get: (t, k) => /Gradient$/.test(k) ? () => ({ addCol
   const up0 = { meat: 0, crust: 0, appetite: 0, spice: 0, nerve: 0, grit: 0, repel: 0, charge: 0, fury: 0 };
   // мусор и старые версии
   const plain = {head:'none',eyes:'none',mouth:'none',trail:'none',landing:'none'};
-  assert.deepStrictEqual(d.migrate(null), { v: 6, worldSeed: null, legacyThrough: 0, oldBiomesThrough: 0, earned: 0, spent: 0, spiceUnits: 0, up: up0, skins: [], skin: 'none', tower: 1, log: {}, cp: 0, outfit: plain, slotRev:{}, seenAwards:[], bestFood:0 });
+  assert.deepStrictEqual(d.migrate(null), { v: 6, worldSeed: null, legacyThrough: 0, oldBiomesThrough: 0, earned: 0, spent: 0, spiceUnits: 0, up: up0, skins: [], skin: 'none', tower: 1, log: {}, cp: 0, outfit: plain, slotRev:{}, seenAwards:[], bestFood:0, daily:{} });
+  for(const daily of [undefined,null,1,true,'123',[75,80],{'0':60,'-1':2,xyz:3,'1.2':10,'020510':99,
+    20510:0,20511:-1,20512:1.5,20513:'109',20514:Infinity,20515:2**53,100000001:123}]){
+    const report=d.migrate({v:6,daily,outfit:{head:'pancakeHat',trail:'trailHearts',landing:'landCitrus'}});
+    assert.deepStrictEqual(report.daily,{});
+    assert.deepStrictEqual(report.outfit,plain);
+  }
   assert.equal(d.mergeSaves(d.migrate({v:6,spiceUnits:22}),d.migrate({v:6,spiceUnits:19})).spiceUnits,22);
   assert.deepStrictEqual(d.migrate({ v: 1, best: 300, coins: 77 }).earned, 77);
   const m3 = d.migrate({ v: 3, best: 5, earned: 500, spent: 360, up: { jumps: 2, magnet: 1 }, floor: 4, startFloor: 5, skin: 'crown' });
@@ -66,6 +72,29 @@ const ctx = new Proxy({}, { get: (t, k) => /Gradient$/.test(k) ? () => ({ addCol
   }
   const first = await openWorld(0xffffffff);
   const firstSave = first.snapshot(), layout = first.tower;
+  // Distinct UTC days combine across devices. A retry only improves that day's time.
+  const firstDays={...firstSave,daily:{20501:123456,20503:3505,20505:4027,20507:4329}};
+  const moreDays={...firstSave,daily:{20501:129001,20507:4128,20509:5621,20511:5533,20513:6010}};
+  const best={20501:123456,20503:3505,20505:4027,20507:4128,20509:5621,20511:5533,20513:6010};
+  for(const [local,cloud] of [[firstDays,moreDays],[moreDays,firstDays]]){
+    const joined=await openWorld(0,local,cloud);
+    assert.deepStrictEqual(joined.save.daily,best);
+    assert.deepStrictEqual(joined.awardItems(joined.save),['trailHearts','landCitrus','pancakeHat']);
+    for (const id of joined.awardItems(joined.save))assert.ok(joined.equipSkin(id));
+    const restored=await openWorld(0,null,joined.snapshot());
+    assert.deepStrictEqual(restored.save.outfit,{...plain,head:'pancakeHat',trail:'trailHearts',landing:'landCitrus'});
+    assert.deepStrictEqual(restored.save.daily,best);
+    const copy=restored.snapshot();copy.daily[20501]=1;
+    assert.deepStrictEqual(restored.save.daily,best);
+    const stale={...restored.snapshot(),tower:3,skin:'none',outfit:plain,seenAwards:[]};
+    delete stale.daily;
+    const repaired=d.mergeSaves(stale,restored.snapshot());
+    assert.deepStrictEqual(repaired.outfit,restored.save.outfit);
+    assert.deepStrictEqual(repaired.daily,best);
+    assert.equal(repaired.tower,3);
+    const removed=d.mergeSaves({...stale,slotRev:{...stale.slotRev,head:5},equipRev:5},restored.snapshot());
+    assert.deepStrictEqual(removed.outfit,{...restored.save.outfit,head:'none'});
+  }
   // Старая копия может хранить надетую вещь только в skin. При смене образа на другом
   // устройстве она должна остаться в коллекции вместе с покупками и наградами за S.
   const accessories = ['sprout', 'cherry', 'shades', 'beanie', 'pretzel', 'teacup', 'cowboy', 'pilot', 'dragon'];
@@ -179,7 +208,7 @@ const ctx = new Proxy({}, { get: (t, k) => /Gradient$/.test(k) ? () => ({ addCol
   assert.deepStrictEqual(newerRemoval.seenAwards,savedOutfit.seenAwards);
   // Defaults make the old record logically equal after migration. Check the
   // actual cloud payload, too, including partial v6 records without new fields.
-  for(const key of ['outfit','slotRev','bestFood','seenAwards']) {
+  for(const key of ['outfit','slotRev','bestFood','seenAwards','daily']) {
     const partial={...firstSave};delete partial[key];
     assert.deepStrictEqual(d.migrate(partial),firstSave);
     const upgraded=await openWorld(42,firstSave,partial);

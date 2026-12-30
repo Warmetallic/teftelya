@@ -83,6 +83,8 @@ function drawSkin(id,x,y,size) {
     drawRoyalWhiskers();
   } else if(style==='berryCrown') {
     drawBerryCrown();
+  } else if(style==='pancakeHat') {
+    drawPancakeHat();
   } else {
     ctx.beginPath();ctx.moveTo(-23,5);ctx.quadraticCurveTo(-14,-28,5,-17);ctx.lineTo(21,0);ctx.lineTo(28,-5);
     ctx.lineTo(26,11);ctx.lineTo(16,5);ctx.quadraticCurveTo(-4,-3,-23,8);ctx.closePath();trapFinish(thread,edge,2);
@@ -487,6 +489,35 @@ function drawBerryCrown() {
   for(const x of [-14,0,14]) biomeEllipse(x,3.8,2.2,2.2,'#b53c23');
 }
 
+function drawPancakeHat() {
+  const edge='#6b311d';
+  ctx.lineCap='round';
+  // The stack leans slightly the other way on each layer.
+  for(const [x,y,w] of [[0,0,25],[-1.6,-7,24],[1.3,-14,23]]) {
+    ctx.beginPath();ctx.ellipse(x,y,w,7.8,0,0,2*Math.PI);
+    trapFinish(trapGradient(y-5,y+7,['#e28736','#ffdfa0','#d98934']),edge,1.8);
+    ctx.beginPath();ctx.ellipse(x,y-2.8,w,5.6,0,0,2*Math.PI);
+    trapFinish('#ffb438','#ad5424',1.2);
+    biomeEllipse(x-4,y-4.1,w*.62,2.8,'#ffce60');
+  }
+  // Two syrup drips and a square pat of butter, kept below the jump markers.
+  ctx.beginPath();ctx.moveTo(-18,-16);
+  ctx.bezierCurveTo(-13,-22,13,-21,18,-16);
+  ctx.bezierCurveTo(21,-13,15,-14,15,-9);
+  ctx.bezierCurveTo(15,-3,10,-3,10,-9);
+  ctx.bezierCurveTo(10,-14,3,-10,-2,-12);
+  ctx.bezierCurveTo(-8,-14,-5,1,-10,1);
+  ctx.bezierCurveTo(-16,1,-10,-13,-15,-13);
+  ctx.quadraticCurveTo(-19,-13,-18,-16);ctx.closePath();
+  trapFinish(trapGradient(-19,0,['#f49223','#c15016','#ad360d']),'#90330f',1.4);
+  trapLine([[-11,-10],[-11,-5]],'#ffd477',1.4);
+  ctx.beginPath();ctx.moveTo(-8,-19);ctx.lineTo(-8,-23);ctx.lineTo(3,-26);
+  ctx.lineTo(10,-22);ctx.lineTo(10,-18);ctx.lineTo(-1,-15);ctx.closePath();
+  trapFinish('#ffd63d',edge,1.6);
+  ctx.beginPath();ctx.moveTo(-7,-23);ctx.lineTo(3,-25);ctx.lineTo(9,-22);
+  ctx.lineTo(-1,-19);ctx.closePath();ctx.fillStyle='#fff6ab';ctx.fill();
+}
+
 function drawWornSkin(id,x,y,r) {
   const style=skinStyle(id), rd=r*TEFA_FIT;
   // Match tefaFace: eye centres at ±0.30rd and −0.07rd, smile at +0.31rd.
@@ -496,7 +527,7 @@ function drawWornSkin(id,x,y,r) {
     ctx.save();ctx.translate(x,y+.195*rd);ctx.scale(.022*rd,.014*rd);
     drawSkin(id,0,0,1);ctx.restore();
   }
-  else if(style==='berryCrown') drawSkin(id,x,y-.74*rd,.0195*rd);
+  else if(style==='berryCrown' || style==='pancakeHat') drawSkin(id,x,y-.74*rd,.0195*rd);
   else if(style==='mustache') drawSkin(id,x,y+.205*rd,.019*rd);
   else if(style==='bow') drawSkin(id,x+.29*rd,y-.77*rd,.022*rd);
   else if(style==='sprout') drawSkin(id,x,y-.88*rd,.019*rd);

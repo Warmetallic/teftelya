@@ -6,9 +6,9 @@ const POWER_HIT_LOSS = [0.25, 0.125, 0.0625];   // доля полной шка�
 const BERSERK_T = 6;                            // базовая длительность берсерка, с
 // v — очки шкалы, used — берсерков за башню, berserkT — остаток берсерка, flyStreak — скрытая серия для мух (§4.4)
 const power = { v: 0, used: 0, berserkT: 0, flyStreak: 0 };
-const _lvl = (k, max) => Math.min(max, (save.up && save.up[k]) || 0);
+const _lvl = (k, max) => Math.min(max, runUpgrade(k));
 function berserkLimit() { return 1 + _lvl('fury', 2); }                                  // «Запал»: +1 берсерк на башню
-function berserkDur() { return BERSERK_T + 0.5 * ((save.up && save.up.appetite) || 0); } // «Аппетит» без потолка
+function berserkDur() { return BERSERK_T + 0.5 * runUpgrade('appetite'); } // «Аппетит» без потолка
 function isBerserk() { return power.berserkT > 0; }
 function powerSpent() { return power.used >= berserkLimit(); }                          // лимит на башню исчерпан — шкала серая
 function powerReady() { return !isBerserk() && !powerSpent() && power.v >= POWER_FULL; }

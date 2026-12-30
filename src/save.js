@@ -15,13 +15,15 @@ function coins() { return Math.max(0, save.earned - save.spent); }
 const _int = v => Math.max(0, Math.floor(+v || 0));
 const _rank = r => Math.max(0, RANK.indexOf(r));
 const _counter = value => Number.isSafeInteger(value) && value > 0 ? value : 0;
+const _hasDaily = raw => !!raw?.daily && typeof raw.daily==='object' && !Array.isArray(raw.daily);
 const _hasOutfit = obj => !!obj?.outfit && typeof obj.outfit==='object' && !Array.isArray(obj.outfit);
 // Старая и новая сборки обе пишут v6. Сравнение после migrate не отличит
 // отсутствующие поля от намеренно сохранённых пустых значений.
 function currentSave(raw) {
   return raw?.v === SAVE_VERSION && _hasOutfit(raw) && SLOTS.every(slot => Object.hasOwn(raw.outfit,slot))
     && !!raw.slotRev && typeof raw.slotRev === 'object' && !Array.isArray(raw.slotRev)
-    && Array.isArray(raw.seenAwards) && Number.isSafeInteger(raw.bestFood) && raw.bestFood >= 0;
+    && Array.isArray(raw.seenAwards) && Number.isSafeInteger(raw.bestFood) && raw.bestFood >= 0
+    && _hasDaily(raw);
 }
 
 // skin остаётся для совместимости. При снятии последней выбранной вещи
@@ -72,9 +74,14 @@ function mergeOutfits(o, a, b, modern) {
   // Её единственная ревизия применима только к образу целиком. При равной
   // ревизии сохраняем полный образ, включая исходные ревизии его слотов.
   const whole = modern && rev ? (modern.equipRev === rev ? modern : preferred) : null;
+  const noDailyHistory = !Object.keys(a.daily).length;
   for (const slot of SLOTS) {
     const ra = a.slotRev[slot] || 0, rb = b.slotRev[slot] || 0;
-    const newest = whole || (ra || rb ? (ra >= rb ? a : b) : preferred);
+    let newest = whole || (ra || rb ? (ra >= rb ? a : b) : preferred);
+    // В версии до Башни дня при записи пропадают новые вещи, но остаётся
+    // ревизия слота. Настоящее снятие с большей ревизией по-прежнему побеждает.
+    if (!whole && noDailyHistory && ra===rb && a.outfit[slot]==='none'
+      && AWARD_BY_ID.get(b.outfit[slot])?.key.startsWith('daily')) newest=b;
     o.outfit[slot] = newest.outfit[slot];
     if (newest.slotRev[slot]) o.slotRev[slot] = newest.slotRev[slot];
   }
@@ -87,7 +94,7 @@ function mergeOutfits(o, a, b, modern) {
 function migrate(obj) {
   const o = { v: SAVE_VERSION, worldSeed: null, legacyThrough: 0, oldBiomesThrough: 0, earned: 0, spent: 0,
     spiceUnits: 0, up: _emptyUp(), skins: [], skin: 'none', tower: 1, log: {}, cp: 0,
-    outfit: emptyOutfit(), slotRev: {}, seenAwards: [], bestFood: 0 };
+    outfit: emptyOutfit(), slotRev: {}, seenAwards: [], bestFood: 0, daily: {} };
   if (!obj || typeof obj !== 'object') return o;
   o.earned = obj.earned !== undefined || obj.spent !== undefined ? _int(obj.earned) : _int(obj.coins);
   if (_int(obj.v) < 4) return restoreOutfit(o,{skin:obj.skin});
@@ -111,6 +118,11 @@ function migrate(obj) {
     if (Number(k)%5===0 && o.log[k].r==='S') o.skins.push(examSkin(Number(k)));
   }
   o.bestFood = _counter(obj.bestFood);
+  // UTC days are canonical integers. Never count aliases like "020501" twice.
+  if (_hasDaily(obj)) for (const [day,cs] of Object.entries(obj.daily)) {
+    if (_counter(+day) && String(+day)===day && +day<=100000000 && _counter(cs))
+      o.daily[day]=cs;
+  }
   o.cp = _int(obj.cp);
   return restoreOutfit(o,obj);
 }
@@ -124,6 +136,8 @@ function mergeSaves(cloudRaw, localRaw) {
   o.spiceUnits = Math.max(a.spiceUnits || 0, b.spiceUnits || 0);
   for (const k of Object.keys(UP_MAX)) o.up[k] = Math.max((a.up && a.up[k]) || 0, (b.up && b.up[k]) || 0);
   o.skins = [...new Set([...(a.skins || []), ...(b.skins || [])])];
+  for (const src of [a.daily,b.daily]) for (const [day,cs] of Object.entries(src))
+    o.daily[day] = Math.min(o.daily[day] ?? Infinity,cs);
   mergeOutfits(o,a,b,modern);
   for (const src of [a.log || {}, b.log || {}]) for (const k of Object.keys(src)) {
     const e = src[k], cur = o.log[k];

@@ -167,8 +167,10 @@ function titleScreen() {
   examTicket(examN,551,tower.tp.exam ? T('exam.goal',fmtTime(tower.tp.par)) : T('exam.rule'),
     tower.tp.exam ? T('exam.prize',skinName(examSkin(examN))) : undefined);
   drawJournal();
-  button('shop',143,806,184,48,T('shop'),'',false,'neutral',19);
-  button('wardrobe',337,806,184,48,T('wardrobe'),'',false,'neutral',19);
+  const {left,right,width}=shopLayout(), tab=(width-180)/2;
+  button('shop',left+tab/2,808,tab,52,T('shop'),'',false,'neutral',18);
+  drawDailyButton();
+  button('wardrobe',right-tab/2,808,tab,52,T('wardrobe'),'',false,'neutral',18);
   awardButton();
   button('sound',83,41,134,37,T(soundEnabled?'soundOn':'soundOff'),'',false,'dim',15);
   button('language',W-62,41,100,37,({ru:'Русский',en:'English',tr:'Türkçe'})[LANG],'',false,'dim',15);
@@ -180,6 +182,7 @@ function titleScreen() {
   }
 }
 function deadScreen(active) {
+  if(run.daily)return dailyResultScreen(active,false);
   clearButtons(); dim(0.72);
   ctx.textAlign = 'center'; ctx.fillStyle = '#fff';
   ctx.font = '900 64px system-ui, sans-serif'; ctx.fillText(T('fell'), W / 2, H * 0.28);
@@ -203,6 +206,7 @@ function deadScreen(active) {
   button('home', W / 2, y + 71, 204, 48, T('pauseMenu'), '', false, 'dim', 20);
 }
 function finishScreen(active) {
+  if(run.daily)return dailyResultScreen(active,true);
   clearButtons(); dim(0.78);
   const N = tower.tp.N, rt = run.rating, tp = tower.tp;
   ctx.textAlign = 'center'; ctx.fillStyle = '#fff';
@@ -311,7 +315,7 @@ function pausedScreen(tapToContinue) {
     ctx.restore();
   }
   if (tapToContinue && state === 'play') {
-    button('pauseMenu',W/2,tower.tp.exam?730:544,run.replay?270:220,54,T(run.replay?'replay.exit':'pauseMenu'),'',false,'neutral',run.replay?20:24);
+    button('pauseMenu',W/2,tower.tp.exam?730:544,run.replay?270:220,54,T(run.daily?'daily.leave':run.replay?'replay.exit':'pauseMenu'),'',false,'neutral',run.replay?20:24);
   }
 }
 function adStubScreen() {
