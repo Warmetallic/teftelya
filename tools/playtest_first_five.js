@@ -10,40 +10,66 @@ const ctx = new Proxy({}, { get: (_, key) => /Gradient$/.test(key) ? () => ({add
 
 // Играем большим пальцем у нижнего края. Решение бота — какую платформу выбрать.
 // Движение, торможение и повторный прыжок проходят через обычные события касания.
-function climbByTouch(game, d) {
+function climbByTouch(game, d, {waitFrames=0,skipMenus=false,keyboard=false}={}) {
   const b = d.ball, v = d.view;
   const w = d.worldView;
   const origin = w.offX + 185*w.scale, y = w.offY + (w.height-70)*w.scale;
-  let down = false, target, retries = 0;
+  let down = false, target, retries = 0, resting = null, wait = 0, arrow = null;
+  function steer(offset) {
+    if (!keyboard) {
+      game.touch('pointermove',origin+Math.max(-30,Math.min(30,offset)),y);
+      return;
+    }
+    const key=Math.abs(offset)<=3 ? null : offset<0 ? 'ArrowLeft':'ArrowRight';
+    if (key===arrow) return;
+    if (arrow) game.keyUp(arrow);
+    if (key) game.key(key);
+    arrow=key;
+  }
   function lift() {
-    if (down) game.touch('pointerup', origin, y);
+    if (down && keyboard) { steer(0); game.keyUp('Space'); }
+    else if (down) game.touch('pointerup', origin, y);
     down = false;
   }
   function jump() {
     lift();
-    game.touch('pointerdown', origin, y);
+    if (keyboard) game.key('Space'); else game.touch('pointerdown', origin, y);
     down = true;
   }
   for (let frame=0; frame<30000 && d.state!=='finish'; frame++) {
     if (d.state==='dead') {
       lift();
-      if (++retries>12) break;
+      if (retries>=12) break;
+      retries++;
+      if (skipMenus) {
+        if (d.run.cp) d.restartFromCp(); else d.restartTower();
+        target=null; resting=null;
+        continue;
+      }
       for(let i=0;i<42;i++) game.step();
       const retry=d.buttons.find(p=>p.id===(d.run.cp?'cp':'restart'));
       assert.ok(retry);
       const x=v.offX+retry.x*v.scale, ry=v.offY+retry.y*v.scale;
       game.touch('pointerdown',x,ry); game.touch('pointerup',x,ry);
-      target=null;
+      target=null; resting=null;
       continue;
     }
     const grounded=b.onPlatform!==null;
+    if (grounded && resting!==b.onPlatform) {
+      resting=b.onPlatform;
+      wait=typeof waitFrames==='function'?waitFrames(retries):waitFrames;
+      if (wait) lift();
+    }
+    if (!grounded) resting=null;
+    if (grounded && wait>0) { wait--; d.update(1/60); continue; }
     if (grounded) target=(retries%2===0 && nextOnPath(d)) || liveLanding(d,retries);
     else if (!target || target.gone || target.y>d.camY+w.height-d.BAND_H)
       target=liveLanding(d,retries);
     if (d.powerReady() && b.mass<d.massMax()) {
       lift();
       const x=w.offX+d.BZ_BTN.x*w.scale, ry=w.offY+d.BZ_BTN.y*w.scale;
-      game.touch('pointerdown',x,ry); game.touch('pointerup',x,ry);
+      if (keyboard) { game.key('ShiftLeft'); game.keyUp('ShiftLeft'); }
+      else { game.touch('pointerdown',x,ry); game.touch('pointerup',x,ry); }
     }
     if (!grounded && b.charges && b.vy>=-40 && b.vy<=0 && target && target.y-b.y-b.r>d.ROW_H)
       target=liveLanding(d,retries) || target;
@@ -52,7 +78,7 @@ function climbByTouch(game, d) {
     if (target && down) {
       // Закладываем тормозной путь, чтобы на узкой тарелке успеть остановиться.
       const offset=target.x-b.x-b.vx*Math.abs(b.vx)/(2*3400);
-      game.touch('pointermove',origin+Math.max(-30,Math.min(30,offset)),y);
+      steer(offset);
     }
     d.update(1/60);
   }
@@ -86,7 +112,8 @@ async function play(seed) {
   return results;
 }
 
-(async () => {
+module.exports = { seeds, climbByTouch };
+if (require.main === module) (async () => {
   const worlds = [];
   for (const seed of seeds) worlds.push(await play(seed));
   const range = values => Math.min(...values) + '–' + Math.max(...values);

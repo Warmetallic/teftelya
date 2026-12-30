@@ -73,17 +73,17 @@ function liveLanding(d, attempt) {
   }
   return best?.p;
 }
-function climbLive(d, maxRetries = 12) {
+function climbLive(d, maxRetries = 12, {maxFrames = 100000, perTower = false} = {}) {
   const b = d.ball;
   let target, apexTap = false, mass = b.mass, retries = 0, segmentRetries = 0, cp = 0;
-  for (let frame = 0; frame < 100000 && d.state !== 'finish'; frame++) {
+  for (let frame = 0; frame < maxFrames && d.state !== 'finish'; frame++) {
     if (d.state === 'dead') {
       if (++segmentRetries > maxRetries) break;
       retries++;
       if (d.run.cp) d.restartFromCp(); else d.restartTower();
       target = null; mass = b.mass;
     }
-    if (d.run.cp > cp) { cp = d.run.cp; segmentRetries = 0; }
+    if (d.run.cp > cp) { cp = d.run.cp; if (!perTower) segmentRetries = 0; }
     const hit = b.mass < mass; mass = b.mass;
     if (d.powerReady() && (b.mass < d.massMax() || hit)) d.tryActivatePower();
     if (b.tape) {

@@ -38,7 +38,8 @@ module.exports = function makeEnv(ctx, opts = {}) {
   let cb = null, t = 0;
   global.requestAnimationFrame = f => { cb = f; };
   global.performance = { now: () => t };
-  eval(src);
+  // Optional test-only observers live inside this isolated copy of the game.
+  eval(opts.instrument ? opts.instrument(src) : src);
   const flush = async (n = 8) => { for (let i = 0; i < n; i++) await new Promise(r => setTimeout(r, 2)); };
   return {
     step: () => { t += 16; const f = cb; cb = null; if (f) f(t); },
