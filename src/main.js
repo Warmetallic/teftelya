@@ -78,9 +78,10 @@ async function showAd(fn, applyResult) {
 // The menu can hide a live run or a finish that still offers a double reward.
 // Retakes temporarily take over the world without changing either one.
 let examOrigin = null;
-function openExams() {
-  if (run.replay || !missedExams.length || !['title','finish'].includes(state)) return;
-  examOrigin = { screen:state, inMenu:runInMenu, offset:journalOffset };
+function openExams(target=0) {
+  if (run.replay || !missedExams.length || !['title','finish','shop'].includes(state)) return;
+  if(target && !canRetakeExam(target))return;
+  examOrigin = { screen:state, inMenu:runInMenu, offset:journalOffset, target };
   examPage = 0;
   state = 'exams';
 }
@@ -201,6 +202,17 @@ function onTap(x, y) {
   else if (b.id === 'shop') openShop();
   else if (b.id === 'shopUp') openShop('upgrades');
   else if (b.id === 'shopLooks') openShop('looks');
+  else if (b.id === 'looksBasic') selectShelf(0);
+  else if (b.id === 'looksSpecial') selectShelf(1);
+  else if (b.id === 'looksPrizes') {
+    const n=examNumber(shopSelected) || shopExam();
+    selectShelf(2,Math.floor((n/5-1)/LOOKS_PER_PAGE));
+    shopSelected=examSkin(n);
+  }
+  else if (b.id === 'prizesNext' || b.id === 'prizesPrev') selectShelf(2,prizePage+(b.id==='prizesNext'?1:-1));
+  else if (b.id === 'tryPose') fittingPose=(fittingPose+1)%FIT_POSES.length;
+  else if (b.id.startsWith('pose_')) fittingPose=Number(b.id.slice(5));
+  else if (b.id === 'shopRetake') openExams(examNumber(shopSelected));
   else if (b.id.startsWith('offer_')) shopSelected=b.id.slice(6);
   else if (b.id === 'buy') buyOffer(shopSelected);
   else if (b.id === 'equipShop') equipSkin(shopSelected);
@@ -288,12 +300,15 @@ window.addEventListener('keyup', e=>{
 });
 // --- кадр ---
 function draw() {
-  beginField(worldView);
-  drawBg();
-  ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, worldView.height); ctx.clip(); ctx.translate(shakeX, shakeY);
-  drawWorld();
-  ctx.restore();
-  if (state === 'play') drawHUD();
+  // The shop and fitting room cover the entire canvas.
+  if (state!=='shop' && state!=='wardrobe') {
+    beginField(worldView);
+    drawBg();
+    ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, worldView.height); ctx.clip(); ctx.translate(shakeX, shakeY);
+    drawWorld();
+    ctx.restore();
+    if (state === 'play') drawHUD();
+  }
   beginField();
   if (state === 'title') titleScreen();
   if (state === 'exams') examsScreen();

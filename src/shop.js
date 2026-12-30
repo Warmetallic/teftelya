@@ -12,10 +12,19 @@ function suggestedStrength(n) {
 const CHARGE_EXAMS = [3,10,25];
 const TAILOR_PRICES = {
   sprout:50, bow:100, cherry:140,
-  glasses:220, shades:270, mustache:340,
-  beanie:450, pretzel:600, teacup:800,
+  glasses:220, shades:360, mustache:600,
+  beanie:900, pretzel:1350, teacup:1900,
+  cowboy:2600, pilot:3600, dragon:4800,
 };
 let shopTab='upgrades', shopSelected='meat';
+const SHOP_LOOKS = Object.keys(TAILOR_PRICES);
+const FIT_POSES = ['look.jump','berserk','look.last'];
+let shopShelf=0, prizePage=0, fittingPose=0;
+function selectShelf(index, page=0) {
+  shopShelf=index;
+  prizePage=page;
+  shopSelected=index===2 ? examSkin((page*LOOKS_PER_PAGE+1)*5) : SHOP_LOOKS[index*LOOKS_PER_PAGE];
+}
 
 function offerFor(key) {
   if (Object.hasOwn(SHOP_BASE,key)) {
@@ -58,11 +67,13 @@ function openShop(tab) {
   if(shopTab==='upgrades') shopSelected=upgrade || 'meat';
   else if(!tab && look) shopSelected=look;
   else shopSelected=Object.hasOwn(TAILOR_PRICES,save.skin)?save.skin:'sprout';
+  fittingPose=0;
+  shopShelf=SHOP_LOOKS.indexOf(shopSelected)>=LOOKS_PER_PAGE ? 1 : 0;
   state='shop';
 }
 function shopExam() {
   const n=tower.tp.N;
-  return run.finished && isExamTower(n) && save.skins.includes(examSkin(n)) ? n : Math.ceil(save.tower/5)*5;
+  return run.finished && isExamTower(n) ? n : Math.ceil(save.tower/5)*5;
 }
 // In a short portrait iframe the normal menu has spare room to either side.
 // Use it for wider touch targets, keeping pointer coordinates in the same space.
@@ -89,33 +100,72 @@ function shopCoin(x,y,r) {
 }
 function shopHeader(layout,wardrobe=false) {
   const {left,right,width}=layout;
-  clearButtons(); dim(.94);
-  shopText(T(wardrobe?'wardrobe':'shop'),left+3,64,width-172,36,'#ffefcf',850,'left');
-  if (wardrobe) return;
-  const balance=String(coins()), bw=Math.min(153,Math.max(95,balance.length*14+56));
-  shopBox(right-bw,25,bw,48,24,'#514032');
-  shopCoin(right-bw+26,49,13);
-  shopText(balance,right-bw/2+17,57,bw-49,23,'#ffe9a7',800);
-  const u=shopTab==='upgrades';
-  shopBox(left,91,width,58,18,'#49362c');
-  for(const [i,id,key] of [[0,'shopUp','upgrades'],[1,'shopLooks','looks']]){
-    const x=left+width*(.25+i*.5), chosen=i===0?u:!u;
-    if(chosen)shopBox(x-width/4+4,95,width/2-8,50,14,'#ffdf95');
-    buttons.push({id,x,y:120,w:width/2-4,h:56,label:T(key)});
-    shopText(T(key),x,127,width/2-21,22,chosen?'#382619':'#f9e9d3',800);
+  clearButtons();
+  const {x0,y0,x1,y1}=fieldBounds();
+  const wall=ctx.createLinearGradient(0,0,0,H);
+  wall.addColorStop(0,'#49241f');wall.addColorStop(.52,'#341d1a');wall.addColorStop(1,'#211513');
+  ctx.fillStyle=wall;ctx.fillRect(x0,y0,x1-x0,y1-y0);
+  // Scalloped shop awning, centred on the counter even in a short iframe.
+  const stripe=width/12, canopy=Math.max(-23,y0);
+  for(let i=Math.floor((x0-left)/stripe);i<(x1-left)/stripe;i++){
+    const x=left+i*stripe;
+    shopBox(x,canopy-20,stripe+.5,42-canopy,11,i%2?'#a23229':'#c88650');
+    shopBox(x,canopy-24,stripe+.5,42-canopy,11,i%2?'#da5840':'#ffe1a3');
   }
+  shopText(T(wardrobe?'wardrobe':'shop'),left+3,68,width-172,34,'#fff1d2',850,'left');
+  if(wardrobe) {
+    if(save.skin!=='none')shopText('✓ '+skinName(save.skin),right-3,63,168,18,'#ffde98',750,'right');
+    return;
+  }
+  const balance=String(coins()), bw=Math.min(153,Math.max(95,balance.length*14+56));
+  shopBox(right-bw,32,bw,46,23,'#2d1714');
+  shopCoin(right-bw+26,54,13);
+  shopText(balance,right-bw/2+17,62,bw-49,23,'#ffe9a7',800);
+  shopTabs(layout,117,[['shopUp','upgrades'],['shopLooks','looks']],shopTab==='upgrades'?0:1);
 }
-// Display the actual in-game drawing on a small china plate. Never apply
-// a preview by changing save.skin, even for an instant.
-function shopPortrait(id,x,y,r) {
-  biomeEllipse(x,y+r+9,r*1.41,12,'#c7a576');
-  biomeEllipse(x,y+r+4,r*1.52,16,'#a8b8b2');
-  biomeEllipse(x,y+r,r*1.52,16,'#fffdf0');
-  biomeEllipse(x,y+r,r*1.30,11,'#7ca49f');
-  biomeEllipse(x,y+r,r*1.25,10,'#eee4cd');
-  biomeEllipse(x,y+r,r*.94,7,'#c5ad8d');
-  drawTefa(ctx,x,y,r,{hp:{cur:4,max:4},t:tGame});
-  drawWornSkin(id,x,y,r);
+function shopTabs({left,width},y,choices,selected) {
+  const main=choices.length===2, h=main?56:52, w=width/choices.length;
+  shopBox(left,y-h/2,width,h,16,'#231312');
+  choices.forEach(([id,key],i)=>{
+    const x=left+w*(i+.5),active=i===selected;
+    if(active)shopBox(x-w/2+3,y-h/2+3,w-6,h-6,13,main?'#ffde95':'#317468');
+    buttons.push({id,x,y,w:w-4,h,label:T(key)});
+    shopText(T(key),x,y+7,w-19,main?22:19,active&&main?'#462618':'#fff0d6',800);
+  });
+}
+// A separate menu clock keeps the fitting room alive while a run is suspended.
+function fittingSample(index,t) {
+  const pose={t,hp:{cur:4,max:4}};
+  let lift=0;
+  if(index===0) {
+    const u=Math.min(1,t%1.85/1.26);
+    lift=4*u*(1-u);
+    const squash=.10*Math.max(0,1-lift*4)*Math.max(0,1-Math.abs(t%1.85-1.26)*7)-.055*lift;
+    pose.sx=1+squash;pose.sy=1-squash;pose.tilt=.115*Math.sin(2*Math.PI*u);
+  } else if(index===1)pose.berserk=true;
+  else if(index===2)pose.hp.cur=1;
+  return {pose,lift};
+}
+function shopPortrait(id,x,interactive) {
+  const mode=interactive?fittingPose:-1,t=performance.now()/1000;
+  const {pose,lift}=fittingSample(mode,t);
+  const feet=interactive?299:321;
+  const r=interactive?[44,43,38][mode]:53;
+  const y=feet-r-lift*21;
+  biomeEllipse(x,feet+8,78,13,'#c7a576');
+  biomeEllipse(x,feet+4,78,15,'#99b6b1');
+  biomeEllipse(x,feet,78,15,'#fffdf0');
+  biomeEllipse(x,feet,68,11,'#61978e');
+  biomeEllipse(x,feet,65,9,'#ede2c9');
+  biomeEllipse(x,feet,r*(.96-.3*lift),6,'#c5ad8d');
+  drawTefa(ctx,x,y,r,pose);
+  drawPosedSkin(id,x,y,r,pose);
+  if(!interactive)return;
+  shopBox(x-76,322,152,34,17,'#77442f');
+  const label=T(FIT_POSES[mode]);
+  shopText(label,x-7,345,114,17,'#fff5dc',750);
+  shopText('›',x+60,346,15,23,'#ffda82',850);
+  buttons.push({id:'tryPose',x,y:260,w:170,h:200,label});
 }
 function shopBuyButton(center,y,w,price) {
   const verb=T('buy'), amount=String(price), label=verb+'  ● '+amount;
@@ -130,13 +180,15 @@ function shopBuyButton(center,y,w,price) {
   shopText(amount,coinX+20,y+7,numW,21,'#36210d',800,'left');
   buttons.push({id:'buy',x:center,y,w,h:52,label});
 }
-function shopPanel(layout,skin,title,detail,action,label) {
+function shopPanel(layout,skin,title,detail,action,label,interactive=true) {
   const {left,width}=layout, center=left+width*.705, textW=width*.535;
-  const bg=ctx.createLinearGradient(0,164,0,350);
+  const bg=ctx.createLinearGradient(0,154,0,364);
   bg.addColorStop(0,'#fff3d4');bg.addColorStop(1,'#f2d5a5');
-  shopBox(left,166,width,188,20,'#986239');
-  shopBox(left,162,width,188,20,bg);
-  shopPortrait(skin,left+width*.22,269,54);
+  shopBox(left,158,width,210,20,'#986239');
+  shopBox(left,154,width,210,20,bg);
+  ctx.save();ctx.clip();
+  shopPortrait(skin,left+width*.219,interactive);
+  ctx.restore();
   shopText(title,center,203,textW,25,'#392417',850);
   // Long upgrade descriptions can wrap without moving the purchase target.
   ctx.font='600 17px system-ui, sans-serif';
@@ -148,13 +200,13 @@ function shopPanel(layout,skin,title,detail,action,label) {
   }
   lines.forEach((s,i)=>shopText(s,center,242+(i-(lines.length-1)/2)*19,textW,17,'#694c33',600));
   if(action){
-    const w=Math.min(234,textW),y=305;
+    const w=Math.min(234,textW),y=311;
     shopBox(center-w/2,y-23,w,53,15,action==='unequipShop'?'#ad8b63':'#c27a1b');
     if(action==='buy') shopBuyButton(center,y,w,label);
     else button(action,center,y,w,52,label,'',false,action==='unequipShop'?'neutral':undefined,21);
   } else {
-    shopBox(center-textW/2,280,textW,51,13,'#e0c397');
-    shopText(label,center,312,textW-14,18,'#5b402a',750);
+    shopBox(center-textW/2,285,textW,51,13,'#e0c397');
+    shopText(label,center,317,textW-14,18,'#5b402a',750);
   }
 }
 function shopItem(layout,i,id,label,sub,selected) {
@@ -173,44 +225,66 @@ function shopPrice(x,y,price) {
   shopText(text,x+12,y,84,19,'#533923',800);
 }
 function shopRowTitle({left,right,width},heading,detail) {
-  shopText(heading,left+2,386,width*.51,21,'#ffeac7',800,'left');
-  shopText(detail,right-2,386,width*.47,17,'#f1dab9',650,'right');
+  shopText(heading,left+2,393,width*.51,21,'#ffeac7',800,'left');
+  shopText(detail,right-2,393,width*.47,17,'#f1dab9',650,'right');
+}
+function lookCard(layout,i,id,selected,has) {
+  const {left,cell}=layout, x=left+cell/2+(cell+10)*(i%3),y=500+Math.floor(i/3)*130;
+  const n=examNumber(id), on=save.skin===id, name=skinName(id);
+  const status=has?T(on?'equipped':'ownedLook'):n?T('tower')+' '+n+' · S':'● '+TAILOR_PRICES[id];
+  buttons.push({id:'offer_'+id,x,y,w:cell,h:119,label:name,sub:status});
+  shopBox(x-cell/2,y-56,cell,119,15,selected?'#164b42':'#865539');
+  shopBox(x-cell/2,y-59,cell,118,15,selected?'#fff1c8':'#ffefd8');
+  if(selected){ctx.strokeStyle='#52b7a3';ctx.lineWidth=4;ctx.stroke();}
+  // Give the silhouette its own clear space above the name and price.
+  drawSkin(id,x,y-17,1.18);
+  shopText(name,x,y+21,cell-14,17,'#48291a',800);
+  if(has) shopText('✓ '+status,x,y+46,cell-13,16,on?'#176354':'#54603b',800);
+  else if(n) shopText(status,x,y+46,cell-13,16,'#874822',750);
+  else shopPrice(x,y+47,TAILOR_PRICES[id]);
+}
+function examShortcut({left,right,width},id,selected,owned) {
+  const status=owned?T('exam.won'):T('rankForLook',examNumber(id));
+  shopBox(left,708,width,66,15,selected?'#ffde95':'#f6ead3');
+  drawSkin(id,left+38,750,.95);
+  shopText(skinName(id),left+78,735,width-194,19,'#402b1d',800,'left');
+  shopText(status,left+78,758,width-194,16,'#6d4a2d',600,'left');
+  shopText(T(selected?'previewing':'tryLook'),right-57,748,100,16,'#83471a',800);
+  buttons.push({id:'offer_'+id,x:W/2,y:741,w:width,h:66,label:skinName(id),sub:status});
 }
 function cosmeticsShelf(layout) {
   const selected=shopSelected,collection=ownedLooks(),owned=collection.includes(selected);
-  const exam=shopExam(),reward=examSkin(exam),prize=selected===reward;
-  const items=Object.keys(TAILOR_PRICES), price=TAILOR_PRICES[selected];
-  const title=skinName(selected);
+  const n=examNumber(selected),price=TAILOR_PRICES[selected],title=skinName(selected);
   if(selected==='none'){
     shopPanel(layout,selected,title,T('looksOnly'),null,T('previewing'));
   }else if(owned){
     const worn=selected===save.skin;
     shopPanel(layout,selected,title,T(worn?'equipped':'ownedLook'),worn?'unequipShop':'equipShop',T(worn?'takeOff':'equip'));
-  }else if(prize){
-    shopPanel(layout,selected,title,T('exam.goal',fmtTime(towerParams(exam).par)),null,T('exam.title',exam));
+  }else if(n){
+    shopPanel(layout,selected,title,T('exam.goal',fmtTime(towerParams(n).par)),
+      canRetakeExam(n)?'shopRetake':null,canRetakeExam(n)?T('replay.open'):T('exam.title',n));
   }else{
     const canBuy=coins()>=price;
     shopPanel(layout,selected,title,T('looksOnly'),canBuy?'buy':null,canBuy?price:T('shortCoins',price-coins()));
   }
-  shopRowTitle(layout,T('collection'),T('ownedCount',items.filter(id=>collection.includes(id)).length,items.length));
-  items.forEach((id,i)=>{
-    const has=collection.includes(id), on=save.skin===id;
-    const status=has?T(on?'equipped':'ownedLook'):'● '+TAILOR_PRICES[id];
-    const {x,y}=shopItem(layout,i,'offer_'+id,skinName(id),status,id===selected);
-    drawSkin(id,x,y-5,1.22);
-    if(has) shopText('✓ '+status,x,y+33,layout.cell-10,16,on?'#265c4d':'#526041',800);
-    else shopPrice(x,y+33,TAILOR_PRICES[id]);
-  });
-  const {left,right,width}=layout;
-  const status=collection.includes(reward)?T('exam.won'):T('rankForLook',exam);
-  const prompt=T(prize?'previewing':'tryLook');
-  shopBox(left,709,width,67,13,prize?'#ffe2a0':'#f6ead3');
-  if(prize){ctx.strokeStyle='#ffb52e';ctx.lineWidth=4;ctx.stroke();}
-  drawSkin(reward,left+38,751,.99);
-  shopText(skinName(reward),left+78,737,width-194,19,'#402b1d',800,'left');
-  shopText(status,left+78,760,width-194,16,'#6d4a2d',600,'left');
-  shopText(prompt,right-57,749,99,16,'#83471a',800);
-  buttons.push({id:'offer_'+reward,x:W/2,y:742,w:width,h:67,label:skinName(reward),sub:status});
+  shopTabs(layout,404,[['looksBasic','shelf.basic'],['looksSpecial','shelf.special'],['looksPrizes','shelf.prizes']],shopShelf);
+  if(shopShelf<2) {
+    const start=shopShelf*LOOKS_PER_PAGE;
+    SHOP_LOOKS.slice(start,start+LOOKS_PER_PAGE).forEach((id,i)=>lookCard(layout,i,id,id===selected,collection.includes(id)));
+    const reward=examSkin(shopExam());
+    examShortcut(layout,reward,selected===reward,collection.includes(reward));
+  } else {
+    // All unique styles, then successive editions as the player progresses.
+    const count=Math.max(EXAM_STYLES.length,Math.ceil(save.tower/5)),pages=Math.ceil(count/LOOKS_PER_PAGE);
+    const start=prizePage*LOOKS_PER_PAGE;
+    for(let i=0;i<LOOKS_PER_PAGE && i+start<count;i++){
+      const id=examSkin(5*(start+i+1));
+      lookCard(layout,i,id,id===selected,collection.includes(id));
+    }
+    if(prizePage>0)button('prizesPrev',layout.left+40,741,80,56,'‹','',false,'dim',32);
+    if(prizePage+1<pages)button('prizesNext',layout.right-40,741,80,56,'›','',false,'dim',32);
+    shopText(T('shelf.rewards')+'   '+(prizePage+1)+' / '+pages,W/2,748,layout.width-180,20,'#ffefcc',750);
+  }
 }
 function shopScreen() {
   const layout=shopLayout();
@@ -218,8 +292,9 @@ function shopScreen() {
   shopHeader(layout);
   if(shopTab==='upgrades')drawUpgradeOffers(layout);else cosmeticsShelf(layout);
   const showWardrobe=shopTab==='looks' && ownedLooks().length>1;
-  button(run.finished?'backFinish':'backTitle',showWardrobe?133:W/2,815,204,49,T('back'),'',false,'neutral',21);
-  if(showWardrobe)button('wardrobe',347,815,204,49,T('wardrobe'),'',false,'neutral',21);
+  const half=(layout.width-12)/2;
+  button(run.finished?'backFinish':'backTitle',showWardrobe?layout.left+half/2:W/2,814,half,53,T('back'),'',false,'neutral',21);
+  if(showWardrobe)button('wardrobe',layout.right-half/2,814,half,53,T('wardrobe'),'',false,'neutral',21);
   ctx.restore();
 }
 function drawUpgradeOffers(layout) {
@@ -227,7 +302,7 @@ function drawUpgradeOffers(layout) {
   const available=!offer.full&&!offer.locked&&coins()>=offer.price;
   const message=offer.full?T('maxLevel'):offer.locked?T('afterTower',offer.locked):
     available?offer.price:T('shortCoins',offer.price-coins());
-  shopPanel(layout,save.skin,T('up.'+selected),T('effect.'+selected),available?'buy':null,message);
+  shopPanel(layout,save.skin,T('up.'+selected),T('effect.'+selected),available?'buy':null,message,false);
   shopRowTitle(layout,T('strength',strength),offer.full?T('maxLevel'):T('afterUpgrade',strength+STRENGTH_WEIGHT[selected]));
   Object.keys(SHOP_BASE).forEach((key,i)=>{
     const offer=offerFor(key), label=T('up.'+key),level=save.up[key];
@@ -239,7 +314,8 @@ function drawUpgradeOffers(layout) {
     if(offer.full||offer.locked)shopText(status,x,y+33,layout.cell-10,16,'#745539');
     else shopPrice(x,y+33,offer.price);
   });
-  shopText(T('up.'+selected)+' · '+T('level',save.up[selected]),W/2,733,layout.width,21,'#fff0d6',800);
+  const level=T('level',save.up[selected])+(offer.full?'':' → '+(save.up[selected]+1));
+  shopText(T('up.'+selected)+' · '+level,W/2,733,layout.width,21,'#fff0d6',800);
   shopText(T('suggestedStrength',suggestedStrength(save.tower)),W/2,762,layout.width,18,'#d7e4c9',600);
 }
 expose({ tefaStrength, suggestedStrength });

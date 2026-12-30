@@ -6,7 +6,7 @@ const makeEnv=require('./_env');
 const bot=require('./bot');
 
 async function cosmeticsShelf(lang) {
-  const prices={sprout:50,bow:100,cherry:140,glasses:220,shades:270,mustache:340,beanie:450,pretzel:600,teacup:800};
+  const prices={sprout:50,bow:100,cherry:140,glasses:220,shades:360,mustache:600,beanie:900,pretzel:1350,teacup:1900,cowboy:2600,pilot:3600,dragon:4800};
   const g=makeEnv(ctx,{width:390,height:548}),d=g.dbg();
   await g.boot();d.setLang(lang);g.step();
   const button=id=>d.buttons.find(b=>b.id===id);
@@ -20,13 +20,29 @@ async function cosmeticsShelf(lang) {
   assert.equal(d.T('ownedCount',2,9),{ru:'Собрано 2 из 9',en:'2 of 9 collected',tr:'2/9 toplandı'}[lang]);
 
   tap('shop');tap('shopLooks');
-  for(const id of Object.keys(prices)) assert.ok(button('offer_'+id),lang+' offer: '+id);
+  const fresh=d.snapshot();
+  tap('looksPrizes');
+  for(let n=5;n<=50;n+=5) {
+    if(n===35)tap('prizesNext');
+    tap('offer_exam_'+n);
+    assert.ok(!button('buy') && !button('equipShop') && !button('shopRetake'));
+    tap('tryPose');
+  }
+  tap('prizesPrev');
+  assert.ok(button('offer_exam_30') && !button('prizesPrev'));
+  assert.deepEqual(d.snapshot(),fresh,'prize fitting is free and does not unlock anything');
+  tap('looksBasic');
   const strength=d.tefaStrength();
   const purchased=[];
   for(const [id,price] of Object.entries(prices)) {
+    if(id==='beanie')tap('looksSpecial');
+    assert.ok(button('offer_'+id),lang+' offer: '+id);
     const spent=d.save.spent;
     d.save.earned=spent+price-1;g.step();
     if(id!=='sprout') tap('offer_'+id); // Росток выбран при первом открытии.
+    const poses=new Set(), before=d.snapshot();
+    for(let i=0;i<3;i++){poses.add(button('tryPose').label);tap('tryPose');}
+    assert.equal(poses.size,3);assert.deepEqual(d.snapshot(),before);
     assert.ok(!button('buy') && !button('equipShop'),id+' is one coin short');
     assert.equal(d.coins(),price-1);assert.equal(d.save.skin,'none');
     d.save.earned++;g.step();
@@ -48,6 +64,7 @@ async function cosmeticsShelf(lang) {
   const saved=JSON.parse(g.store.get('teft_save'));
   assert.deepEqual(saved.skins,purchased);assert.equal(saved.skin,'none');
   assert.equal(saved.spent,Object.values(prices).reduce((sum,n)=>sum+n,0));
+  assert.equal(saved.spent,16620);
   const balance=d.coins();
   tap('wardrobe');tap('skinNext');tap('wearItem_9');
   assert.equal(d.save.skin,'none','page changes only preview the outfit');

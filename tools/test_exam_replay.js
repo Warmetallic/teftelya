@@ -136,6 +136,39 @@ async function fromFinish() {
   click('next'); assert.equal(d.tower.tp.N,6); assert.ok(!d.run.replay);
 }
 
+async function finishedExamShop() {
+  const {d,click,ids,finish}=await session({v:6,worldSeed:42,tower:30});
+  click('play');d.setRunCoins(42);finish(0,91);
+  const payout=d.coins();
+  click('shop');click('shopLooks');click('offer_exam_30');
+  assert.ok(ids().includes('shopRetake'));
+  click('looksPrizes'); assert.ok(ids().includes('offer_exam_30'));
+  click('shopRetake');click('replay_30');finish(d.run.foodTotal,54);click('exitExam');
+  assert.ok(ids().includes('equipShop'));click('backFinish');
+  assert.equal(d.state,'finish');assert.equal(d.tower.tp.N,30);
+  assert.ok(ids().includes('double'));assert.equal(d.coins(),payout);
+}
+
+async function fromFittingRoom() {
+  const {d,click,menu,ids,finish,frame}=await session({
+    v:6,worldSeed:42,tower:31,cp:2,earned:430,spent:80,skins:['bow'],skin:'bow',
+    log:{5:{r:'A',t:71},10:{r:'C',t:78},20:{r:'B',t:139},25:{r:'A',t:100},30:{r:'A',t:81}}
+  },true);
+  click('play'); d.jumpTo(120,d.ball.y-180); frame(4); menu();
+  const original=progress(d.save),paused=structuredClone(d.ball);
+  click('shop');click('shopLooks');click('looksPrizes');click('prizesPrev');
+  click('offer_exam_5');click('tryPose');click('shopRetake');
+  assert.deepEqual(ids().filter(id=>id.startsWith('replay_')),['replay_5']);
+  click('examsBack'); assert.equal(d.state,'shop');assert.ok(ids().includes('shopRetake'));
+  click('shopRetake');click('replay_5'); finish(d.run.foodTotal,30);
+  click('exitExam');assert.equal(d.state,'shop');
+  assert.ok(ids().includes('equipShop') && !ids().includes('shopRetake'));
+  assert.equal(d.save.skin,'bow');click('equipShop');
+  assert.equal(d.save.skin,'exam_5');assert.deepEqual(progress(d.save),original);
+  click('backTitle'); click('play',false);
+  assert.deepEqual(d.ball,paused); assert.equal(d.tower.tp.N,31);
+}
+
 async function fullClimb() {
   const {d,click,frame,stored}=await session({
     v:6,worldSeed:42,tower:6,cp:1,earned:716,spent:80,log:{5:{r:'A',t:81}}
@@ -165,5 +198,7 @@ async function fullClimb() {
   await fullClimb();
   await journal();
   await fromFinish();
+  await fromFittingRoom();
+  await finishedExamShop();
   console.log('test_exam_replay ok');
 })().catch(err=>{console.error(err);process.exitCode=1;});

@@ -1,5 +1,6 @@
 'use strict';
-const EXAM_STYLES = ['chef','kerchief','crown','beret','paper'];
+const EXAM_STYLES = ['chef','kerchief','crown','beret','paper',
+  'grandChef','alpine','croissant','appleCap','tricorn'];
 function examNumber(id) {
   const match = typeof id === 'string' && /^exam_([1-9]\d*)$/.exec(id);
   const n = match ? Number(match[1]) : 0;
@@ -37,6 +38,16 @@ function drawSkin(id,x,y,size) {
     ctx.bezierCurveTo(23,-33,33,-10,16,-5);ctx.lineTo(16,6);ctx.closePath();trapFinish(linen,edge,2.2);
     for(const dx of [-9,0,9]) trapLine([[dx,-10],[dx*.8,-3]],'#c9b697',1.4);
     rrect(-17,1,34,8,2);trapFinish(thread,edge,1.8);
+  } else if(style==='grandChef') {
+    drawGrandChef(edition?thread:'#fac74d');
+  } else if(style==='alpine') {
+    drawAlpineHat(edition?thread:'#df5a36');
+  } else if(style==='croissant') {
+    drawCroissant(edition?thread:'#ffb23e');
+  } else if(style==='appleCap') {
+    drawAppleCap(edition?thread:'#ffe2a6');
+  } else if(style==='tricorn') {
+    drawTricorn(edition?thread:'#ffca5f');
   } else if(style==='paper') {
     ctx.beginPath();ctx.moveTo(-24,8);ctx.lineTo(-15,-17);ctx.lineTo(21,-23);ctx.lineTo(15,8);ctx.closePath();trapFinish(linen,edge,2);
     trapLine([[-17,4],[16,-18],[3,4]],thread,2.5);
@@ -67,12 +78,112 @@ function drawSkin(id,x,y,size) {
     drawPretzel();
   } else if(style==='teacup') {
     drawTeacup();
+  } else if(style==='cowboy') {
+    drawSheriffHat();
+  } else if(style==='pilot') {
+    drawPilotHelmet();
+  } else if(style==='dragon') {
+    drawDragonHood();
   } else {
     ctx.beginPath();ctx.moveTo(-23,5);ctx.quadraticCurveTo(-14,-28,5,-17);ctx.lineTo(21,0);ctx.lineTo(28,-5);
     ctx.lineTo(26,11);ctx.lineTo(16,5);ctx.quadraticCurveTo(-4,-3,-23,8);ctx.closePath();trapFinish(thread,edge,2);
     for(const dx of [-10,0,10]) biomeEllipse(dx,dx%3-7,1.7,1.7,linen);
   }
   ctx.restore();
+}
+
+// The second set has its own outlines. Keep the highest point within the
+// clearance below the jump markers, even on a full-size, unboosted Tefa.
+function drawGrandChef(trim) {
+  const rim='#50222a';
+  ctx.beginPath();ctx.moveTo(-17,2);ctx.lineTo(-21,-20);
+  ctx.bezierCurveTo(-24,-29,-14,-32,-9,-28);
+  ctx.bezierCurveTo(-7,-35,7,-35,10,-29);
+  ctx.bezierCurveTo(20,-32,23,-25,20,-18);
+  ctx.lineTo(17,2);ctx.closePath();
+  trapFinish(trapGradient(-33,0,['#f17361','#b72739','#721d34']),rim,2.1);
+  ctx.lineCap='round';
+  for(const s of [-1,1]) {
+    trapLine([[s*10,-24],[s*7,-7]],'#811d30',2.4);
+    trapLine([[s*10-2,-24],[s*7-2,-9]],'#f6775a',1.25);
+  }
+  trapLine([[-5,-28],[-1,-30],[3,-29]],'#ffd4a0',2);
+  rrect(-19,-5,38,12,3);trapFinish(trapGradient(-5,7,['#fff0a1',trim,'#c57424']),rim,1.9);
+  trapLine([[-16,2],[8,2]],'#ad4d2a',1.6);
+  // A pair of bay leaves held by a gold rivet.
+  ctx.beginPath();ctx.moveTo(12,1);ctx.quadraticCurveTo(8,-16,26,-18);
+  ctx.quadraticCurveTo(27,-5,12,1);ctx.closePath();trapFinish('#819c40','#414325',1.7);
+  trapLine([[13,-1],[22,-14]],'#d3de78',1.5);
+  ctx.beginPath();ctx.moveTo(11,1);ctx.quadraticCurveTo(1,-2,3,-15);
+  ctx.quadraticCurveTo(14,-12,11,1);ctx.closePath();trapFinish('#adbf55','#414325',1.6);
+  biomeEllipse(12,1,4,4,'#ffe177');ctx.strokeStyle=rim;ctx.lineWidth=1.5;ctx.stroke();
+}
+function drawAlpineHat(trim) {
+  const rim='#203b37';
+  ctx.lineCap='round';
+  ctx.beginPath();ctx.moveTo(-21,2);ctx.lineTo(-12,-19);
+  ctx.quadraticCurveTo(-9,-25,-4,-23);ctx.lineTo(4,-21);
+  ctx.quadraticCurveTo(12,-25,14,-16);ctx.lineTo(20,1);ctx.closePath();
+  trapFinish(trapGradient(-23,1,['#79c1ac','#337967','#205343']),rim,2);
+  trapLine([[-11,-14],[-8,-19],[-5,-19]],'#c4e3b2',1.8);
+  biomeShape(trim,[[-17,-10],[17,-10],[20,-3],[-20,-3]]);
+  ctx.beginPath();ctx.moveTo(11,-5);ctx.bezierCurveTo(7,-14,17,-28,26,-30);
+  ctx.quadraticCurveTo(28,-21,23,-18);ctx.lineTo(26,-18);
+  ctx.quadraticCurveTo(23,-10,11,-5);ctx.closePath();trapFinish('#fff2cd','#513e2c',1.6);
+  trapLine([[11,-4],[21,-23]],'#a86739',1.6);
+  ctx.beginPath();ctx.moveTo(-27,-5);ctx.quadraticCurveTo(-1,-.5,26,-8);
+  ctx.quadraticCurveTo(29,6,0,6);ctx.quadraticCurveTo(-27,10,-27,-5);ctx.closePath();
+  trapFinish('#519782',rim,2.1);
+  trapLine([[-23,-2],[-7,0],[11,-1]],'#9bcab1',1.5);
+}
+function drawCroissant(trim) {
+  const crust='#7e3c18';
+  // The rolled ends overlap the centre instead of forming a solid arch.
+  ctx.lineCap='round';
+  for(const s of [-1,1]) {
+    ctx.save();ctx.scale(s,1);
+    ctx.beginPath();ctx.moveTo(19,-13);ctx.quadraticCurveTo(32,-9,24,9);
+    ctx.quadraticCurveTo(18,3,13,2);ctx.closePath();trapFinish('#d98227',crust,1.9);
+    trapLine([[22,-6],[24,-3],[24,0]],'#ffca62',1.9);
+    ctx.beginPath();ctx.moveTo(5,-19);ctx.bezierCurveTo(17,-25,27,-14,22,-9);
+    ctx.lineTo(14,1);ctx.quadraticCurveTo(8,3,5,-4);ctx.closePath();
+    trapFinish(trapGradient(-20,1,['#ffde81','#ea9635','#c16820']),crust,2);
+    trapLine([[11,-17],[16,-16],[18,-13]],'#fff0ae',2.4);
+    ctx.restore();
+  }
+  ctx.beginPath();ctx.moveTo(-7,-3);ctx.lineTo(-12,-17);
+  ctx.bezierCurveTo(-15,-29,14,-29,12,-17);ctx.lineTo(7,-3);
+  ctx.quadraticCurveTo(0,1,-7,-3);ctx.closePath();
+  trapFinish(trapGradient(-25,-1,['#ffe7a4',trim,'#cb6c1a']),crust,2);
+  trapLine([[-7,-18],[-4,-20],[2,-21],[6,-19]],'#fff4bd',2.2);
+  trapLine([[-6,-11],[5,-12]],'#dc852d',1.6);
+}
+function drawAppleCap(trim) {
+  ctx.lineCap='round';
+  ctx.beginPath();ctx.moveTo(-21,5);
+  ctx.bezierCurveTo(-28,-20,-16,-26,0,-18);
+  ctx.bezierCurveTo(16,-26,26,-14,21,5);ctx.quadraticCurveTo(0,0,-21,5);
+  ctx.closePath();trapFinish(trapGradient(-21,5,['#ff8971','#e43935','#a62130']),'#6b231e',2);
+  trapLine([[-16,-9],[-14,-13],[-11,-15]],'#ffdfaf',3.3);
+  trapLine([[1,-17],[-1,-24],[-6,-29]],'#593a23',4);
+  ctx.beginPath();ctx.moveTo(0,-21);ctx.quadraticCurveTo(1,-33,18,-30);
+  ctx.quadraticCurveTo(14,-20,0,-21);ctx.closePath();trapFinish('#8fb446','#3e4c24',1.7);
+  trapLine([[1,-22],[12,-28]],'#dde47c',1.5);
+  ctx.beginPath();ctx.moveTo(-23,1);ctx.quadraticCurveTo(0,-5,23,1);
+  ctx.lineTo(22,9);ctx.quadraticCurveTo(0,4,-22,9);ctx.closePath();trapFinish(trim,'#632f22',1.9);
+  for(const x of [-14,-6,2,10,18]) biomeEllipse(x,3+.007*x*x,1.1,1.8,'#b16c40',.3);
+}
+function drawTricorn(trim) {
+  ctx.beginPath();ctx.moveTo(-24,6);ctx.quadraticCurveTo(-25,-25,0,-24);
+  ctx.quadraticCurveTo(23,-25,24,6);ctx.closePath();trapFinish('#67569b','#28223b',2);
+  ctx.beginPath();ctx.moveTo(-21,8);ctx.quadraticCurveTo(-28,3,-29,-15);
+  ctx.quadraticCurveTo(-16,-11,-11,-14);ctx.lineTo(-2,-24);
+  ctx.quadraticCurveTo(0,-27,3,-24);ctx.lineTo(12,-14);
+  ctx.quadraticCurveTo(17,-11,29,-15);ctx.quadraticCurveTo(28,3,21,8);
+  ctx.quadraticCurveTo(0,4,-21,8);ctx.closePath();
+  trapFinish(trapGradient(-25,8,['#59427c','#352d58','#252037']),'#26182c',2.2);
+  trapLine([[-25,-9],[-13,-8],[-9,-10],[0,-20],[9,-10],[13,-8],[25,-9]],trim,3.8);
+  biomeShape('#fff1bd',[[0,-13],[2,-8],[8,-7],[4,-3],[5,3],[0,0],[-5,3],[-4,-3],[-8,-7],[-2,-8]]);
 }
 
 // Accessory coordinates are shared by the shop icons and Tefa. Keep contours
@@ -210,6 +321,92 @@ function drawTeacup() {
   trapLine([[-11,8],[5,8]],cobalt,1.8);
 }
 
+function drawSheriffHat() {
+  const edge='#532817';
+  ctx.lineCap='round';
+  // Pinched crown, wine-coloured band and a curled brim.
+  ctx.beginPath();ctx.moveTo(-20,1);ctx.lineTo(-15,-21);
+  ctx.bezierCurveTo(-13,-31,-4,-22,0,-22);
+  ctx.bezierCurveTo(6,-22,14,-30,16,-19);ctx.lineTo(20,1);ctx.closePath();
+  trapFinish(trapGradient(-25,0,['#ffe0a2','#df9340','#9e4826']),edge,2.1);
+  trapLine([[-12,-17],[-10,-21],[-5,-20]],'#fff0bf',2);
+  ctx.beginPath();ctx.moveTo(-18,-11);ctx.quadraticCurveTo(0,-7,18,-11);
+  ctx.lineTo(20,0);ctx.lineTo(-20,0);ctx.closePath();trapFinish('#a22433',edge,1.8);
+  ctx.beginPath();ctx.moveTo(-31,-10);ctx.bezierCurveTo(-23,-2,-18,-3,0,-3);
+  ctx.bezierCurveTo(18,-3,23,-2,31,-10);ctx.quadraticCurveTo(31,9,15,7);
+  ctx.quadraticCurveTo(0,4,-15,7);ctx.quadraticCurveTo(-31,9,-31,-10);ctx.closePath();
+  trapFinish(trapGradient(-5,7,['#ffce77','#dd8840','#a74e26']),edge,2.2);
+  for(const s of [-1,1]) trapLine([[s*27,-3],[s*22,0],[s*13,0]],'#ffe0a1',1.8);
+  ctx.beginPath();ctx.moveTo(0,-16);ctx.lineTo(3,-10);ctx.lineTo(10,-9);
+  ctx.lineTo(5,-4);ctx.lineTo(6,3);ctx.lineTo(0,0);ctx.lineTo(-6,3);
+  ctx.lineTo(-5,-4);ctx.lineTo(-10,-9);ctx.lineTo(-3,-10);ctx.closePath();
+  trapFinish(trapGradient(-16,3,['#fff7af','#ffdc4c','#fcae13']),edge,1.7);
+  biomeEllipse(0,-6,2.4,2.4,'#bc6719');biomeEllipse(-.6,-6.8,1.5,1.5,'#fffada');
+}
+
+function drawPilotHelmet() {
+  const edge='#3e211f';
+  ctx.lineCap='round';
+  ctx.beginPath();ctx.moveTo(-26,8);ctx.bezierCurveTo(-27,-13,-18,-24,0,-24);
+  ctx.bezierCurveTo(18,-24,27,-13,26,8);
+  ctx.quadraticCurveTo(24,18,18,11);ctx.lineTo(15,3);ctx.quadraticCurveTo(0,-1,-15,3);
+  ctx.lineTo(-18,11);ctx.quadraticCurveTo(-24,18,-26,8);ctx.closePath();
+  trapFinish(trapGradient(-24,11,['#ce8050','#874025','#582821']),edge,2.2);
+  trapLine([[-13,-18],[-8,-20],[-4,-20]],'#f5b272',1.8);
+  trapLine([[0,-22],[0,-14]],'#6c3325',2);
+  rrect(-26,-12,52,10,3);trapFinish('#603129',edge,1.8);
+  trapLine([[-24,-9],[24,-9]],'#e3aa5e',2.4);
+  for(const s of [-1,1]) {
+    biomeEllipse(s*24,4,4.2,6,'#ac5231');ctx.strokeStyle=edge;ctx.lineWidth=1.8;ctx.stroke();
+    biomeEllipse(s*24,4,1.9,2.5,'#e7a24f');
+    const x=s*10.4;
+    biomeEllipse(x,-7,10,10.6,trapGradient(-17,4,['#fff098','#e8a73c','#9e4f23']));
+    ctx.strokeStyle=edge;ctx.lineWidth=1.9;ctx.stroke();
+    biomeEllipse(x,-7,7.2,7.8,trapGradient(-14,1,['#18639f','#1ab5db','#b0f3f8']));
+    ctx.strokeStyle='#4b392e';ctx.lineWidth=1.5;ctx.stroke();
+    biomeEllipse(x-2,-10,3.8,1.6,'#e6ffff',-.65);
+    biomeEllipse(x+2.7,-11.5,1,1,'#e6ffff');
+  }
+  rrect(-3.2,-9.6,6.4,5.5,2);trapFinish('#ffc54e',edge,1.4);
+}
+
+function drawDragonHood() {
+  const edge='#174133';
+  ctx.lineCap='round';
+  // Soft outward horns and a single orange crest break up the round silhouette.
+  for(const s of [-1,1]) {
+    ctx.save();ctx.scale(s,1);
+    ctx.beginPath();ctx.moveTo(10,-16);ctx.quadraticCurveTo(19,-18,21,-28);
+    ctx.quadraticCurveTo(27,-16,19,-9);ctx.closePath();
+    trapFinish(trapGradient(-28,-11,['#fffce0','#ffdfa0','#d68537']),'#6b4724',1.8);
+    ctx.beginPath();ctx.moveTo(19,-9);ctx.quadraticCurveTo(23,-15,31,-13);
+    ctx.quadraticCurveTo(30,-3,22,-2);ctx.closePath();trapFinish('#7ed75f',edge,1.8);
+    trapLine([[23,-7],[27,-10]],'#28896a',1.6);ctx.restore();
+  }
+  ctx.beginPath();ctx.moveTo(-7,-17);ctx.quadraticCurveTo(-5,-27,3,-29);
+  ctx.quadraticCurveTo(2,-23,8,-17);ctx.closePath();trapFinish('#ff953c','#843c23',1.8);
+  ctx.beginPath();ctx.moveTo(-26,9);ctx.bezierCurveTo(-26,-12,-15,-21,0,-21);
+  ctx.bezierCurveTo(15,-21,26,-12,26,9);
+  ctx.quadraticCurveTo(23,16,19,10);ctx.quadraticCurveTo(16,2,9,2);
+  ctx.lineTo(-9,2);ctx.quadraticCurveTo(-16,2,-19,10);
+  ctx.quadraticCurveTo(-23,16,-26,9);ctx.closePath();
+  trapFinish(trapGradient(-21,11,['#b1eb69','#49bc73','#12816a']),edge,2);
+  for(const s of [-1,1]) {
+    ctx.save();ctx.scale(s,1);
+    ctx.beginPath();ctx.moveTo(9,1);ctx.quadraticCurveTo(12,13,16,2);
+    ctx.closePath();trapFinish('#fffbe5',edge,1.6);
+    ctx.beginPath();ctx.moveTo(8,-9);ctx.quadraticCurveTo(11,-15,15,-9);
+    ctx.strokeStyle=edge;ctx.lineWidth=2.3;ctx.stroke();
+    biomeEllipse(18,-5,2.7,1.6,'#ffb068');
+    ctx.restore();
+  }
+  ctx.beginPath();ctx.moveTo(-16,2);ctx.quadraticCurveTo(-16,-7,-6,-6);
+  ctx.quadraticCurveTo(0,-4,6,-6);ctx.quadraticCurveTo(16,-7,16,2);
+  ctx.quadraticCurveTo(0,6,-16,2);ctx.closePath();trapFinish('#caeb7c',edge,1.7);
+  for(const s of [-1,1]) biomeEllipse(s*5,-1,1.6,2.1,edge,-s*.35);
+  biomeEllipse(-6,-17,4,1.3,'#ecffad',-.28);
+}
+
 function drawWornSkin(id,x,y,r) {
   const style=skinStyle(id), rd=r*TEFA_FIT;
   // Match tefaFace: eye centres at ±0.30rd and −0.07rd, smile at +0.31rd.
@@ -224,6 +421,15 @@ function drawWornSkin(id,x,y,r) {
   }
   else if(style==='pretzel') drawSkin(id,x,y-.83*rd,.021*rd);
   else if(style==='teacup') drawSkin(id,x+.06*rd,y-.895*rd,.022*rd);
+  else if(style==='cowboy' || style==='pilot' || style==='dragon') {
+    // The full-size headgear follows the curve of Tefa's temples. Keep the
+    // cheek flaps outside the eyes and the crest below the jump markers.
+    const [rise,sx,sy]=style==='cowboy' ? [.715,.027,.0215] :
+      style==='pilot' ? [.64,.029,.026] : [.58,.0295,.0225];
+    ctx.save();ctx.translate(x,y-rise*rd);
+    ctx.scale(sx*rd,sy*rd);
+    drawSkin(id,0,0,1);ctx.restore();
+  }
   else drawSkin(id,x,y-.81*r,r*.021);
 }
 

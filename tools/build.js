@@ -29,7 +29,10 @@ const preview = html.replace(sdkTag, '').replace('<title>Тефтеля</title>'
 const previewCode = 'window.__TEFT_CFG = {manualBoot:true};\n' + code + `
 YG.init = async () => {}; // Оставляем локальную заглушку без доступа к хранилищу.
 biomePreview = () => 1;   // Как в галерее биомов, прогресс не читается и не сохраняется.
-startBoot().then(() => { save.earned = 3000; openShop('looks'); });
+startBoot().then(() => {
+  save.earned = Object.values(TAILOR_PRICES).reduce((sum,price)=>sum+price,0);
+  openShop('looks'); selectShelf(1); shopSelected='dragon'; draw();
+});
 `;
 fs.writeFileSync(path.join(DIST, 'shop-preview.html'), bundle(preview, previewCode));
 // Isolated practice example, excluded from the platform archive like the fitting room.

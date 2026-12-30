@@ -45,8 +45,14 @@ const ctx = new Proxy({}, { get: (t, k) => /Gradient$/.test(k) ? () => ({ addCol
   const firstSave = first.snapshot(), layout = first.tower;
   // Старая копия может хранить надетую вещь только в skin. При смене образа на другом
   // устройстве она должна остаться в коллекции вместе с покупками и наградами за S.
-  const accessories = ['sprout', 'cherry', 'shades', 'beanie', 'pretzel', 'teacup'];
-  assert.deepStrictEqual(d.SKIN_ORDER.slice(0, 6), ['none', 'chef', 'glasses', 'crown', 'bow', 'mustache']);
+  const accessories = ['sprout', 'cherry', 'shades', 'beanie', 'pretzel', 'teacup', 'cowboy', 'pilot', 'dragon'];
+  assert.deepStrictEqual(d.SKIN_ORDER.slice(0, 12), ['none', 'chef', 'glasses', 'crown', 'bow', 'mustache',
+    'sprout', 'cherry', 'shades', 'beanie', 'pretzel', 'teacup']);
+  const beforePrices={...firstSave,earned:3200,spent:2970,skin:'teacup',equipRev:1,
+    skins:['sprout','bow','cherry','glasses','shades','mustache','beanie','pretzel','teacup']};
+  const grandfathered=await openWorld(42,beforePrices);
+  assert.deepStrictEqual(grandfathered.save.skins,beforePrices.skins);
+  assert.equal(grandfathered.save.skin,'teacup');assert.equal(grandfathered.coins(),230);
   const legacy = { v: 4, skin: 'crown', skins: ['glasses'], log: { 5: { r: 'S', t: 60 } } };
   for (const skin of accessories) {
     const purchase = { ...firstSave, skin, skins: [skin], equipRev: 2, log: { 10: { r: 'S', t: 77 } } };

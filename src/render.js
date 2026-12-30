@@ -314,7 +314,9 @@ function drawTefaBall() {
     bake: radiusFor(ball.mass) * (bz ? 1.6 : 1) }; // кэш тела печётся под целевой радиус массы, пока ball.r его догоняет
   drawTefa(ctx, x, y, r, pose);
   drawPosedSkin(save.skin,x,y,r,pose);
-  const cm = chargesMax(), top = y - r * 1.16 - (save.skin === 'none' ? 14 : 27) - (bz ? r * 0.95 : 0); // заряды над головой; в берсерке выше пламени
+  // The hat stretches with Tefa on takeoff. Keep the charge dots above it.
+  const clearance = save.skin === 'none' ? 14 : 27 + Math.max(0, -ball.sq) * r * 2.55;
+  const cm = chargesMax(), top = y - r * 1.16 - clearance - (bz ? r * 0.95 : 0);
   for (let i = 0; i < cm; i++) { ctx.fillStyle = i < ball.charges ? (run.parsleyTime > 0 && i === cm-1 ? '#b5ee98' : '#f6c343') : 'rgba(255,255,255,0.2)'; ctx.beginPath(); ctx.arc(x - (cm - 1) * 7 + i * 14, top, 4, 0, 7); ctx.fill(); }
 }
 // шкала суперсилы сверху слева (спека v2.1.1 §3.3): копится оранжевой, полна — золотая и пульсирует, в берсерке показывает

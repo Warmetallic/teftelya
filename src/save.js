@@ -8,7 +8,7 @@ const SAVE_KEY = 'teft_save';
 const UP_MAX = { meat: null, crust: null, appetite: null, spice: null, nerve: 2, grit: 2, repel: 15, charge: 3, fury: 2 };
 // В сохранениях без equipRev порядок определяет выбор при слиянии. Новые вещи добавляем в конец.
 const SKIN_ORDER = ['none', 'chef', 'glasses', 'crown', 'bow', 'mustache',
-  'sprout', 'cherry', 'shades', 'beanie', 'pretzel', 'teacup'];
+  'sprout', 'cherry', 'shades', 'beanie', 'pretzel', 'teacup', 'cowboy', 'pilot', 'dragon'];
 const RANK = ['D', 'C', 'B', 'A', 'S'];
 function _emptyUp() { const o = {}; for (const k of Object.keys(UP_MAX)) o[k] = 0; return o; }
 function coins() { return Math.max(0, save.earned - save.spent); }

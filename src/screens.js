@@ -72,8 +72,9 @@ function examTicket(n, y, line, heading, actionWidth=0) {
 }
 function examsScreen() {
   clearButtons(); dim(.81);
-  const pages=Math.ceil(missedExams.length/EXAMS_PER_PAGE), start=examPage*EXAMS_PER_PAGE;
-  const list=missedExams.slice(start,start+EXAMS_PER_PAGE);
+  const available=examOrigin?.target ? [examOrigin.target] : missedExams;
+  const pages=Math.ceil(available.length/EXAMS_PER_PAGE), start=examPage*EXAMS_PER_PAGE;
+  const list=available.slice(start,start+EXAMS_PER_PAGE);
   const top=H/2-(252+list.length*102+(pages>1?62:0))/2;
   const line=(y,text,size,color,weight=600)=>{
     ctx.textAlign='center';ctx.fillStyle=color;ctx.font=weight+' '+size+'px system-ui';
@@ -107,13 +108,14 @@ function examsScreen() {
   button('examsBack',W/2,y+102,206,50,T('back'),'',false,'neutral',21);
 }
 function exitExamLabel() {
-  return T(examOrigin?.screen==='finish' ? 'replay.result' : 'pauseMenu');
+  return T(examOrigin?.screen==='shop' ? 'shop' : examOrigin?.screen==='finish' ? 'replay.result' : 'pauseMenu');
 }
 function ownedLooks() { return [...new Set(['none',...save.skins,save.skin])]; }
 const LOOKS_PER_PAGE=6;
 let wardrobeFromShop=false;
 function openWardrobe() {
   wardrobeFromShop=state==='shop';
+  if(!wardrobeFromShop)fittingPose=0;
   wardrobeIndex=Math.max(0,ownedLooks().indexOf(save.skin));
   state='wardrobe';
 }
@@ -138,7 +140,7 @@ function wardrobeScreen() {
   const action=equipped?null:'wear';
   const label=equipped?'✓ '+T('equipped'):T(id==='none'?'takeOff':'equip');
   shopPanel(layout,id,skinName(id),source,action,label);
-  shopRowTitle(layout,T('ownedLook'),T('strength',tefaStrength()));
+  shopRowTitle(layout,T('ownedLook'),T('shelf.rewards')+'   S × '+looks.filter(examNumber).length);
   const start=page*LOOKS_PER_PAGE;
   looks.slice(start,start+LOOKS_PER_PAGE).forEach((item,i)=>{
     const exam=examNumber(item);
@@ -161,7 +163,8 @@ function wardrobeScreen() {
 // These poses are cosmetic and never run gameplay or consume power.
 function drawWardrobePoses({left,width},id) {
   shopBox(left,615,width,144,18,'#49362c');
-  const lift=15*Math.abs(Math.sin(tGame*2.7));
+  const t=performance.now()/1000;
+  const lift=15*fittingSample(0,t).lift;
   const poses=[
     ['look.jump',26,686-lift,{sx:.94,sy:1.06,tilt:.14}],
     ['berserk',32,681,{berserk:true}],
@@ -170,8 +173,10 @@ function drawWardrobePoses({left,width},id) {
   ctx.save();ctx.clip();
   poses.forEach(([label,r,y,pose],i)=>{
     const x=left+width*(i+.5)/3;
+    buttons.push({id:'pose_'+i,x,y:687,w:width/3-4,h:140,label:T(label)});
+    if(i===fittingPose)shopBox(x-width/6+4,619,width/3-8,136,14,'#2a6054');
     biomeEllipse(x,713,31,5,'#352219');
-    drawTefa(ctx,x,y,r,{t:tGame,...pose});
+    drawTefa(ctx,x,y,r,{t,...pose});
     drawPosedSkin(id,x,y,r,pose);
     shopText(T(label),x,743,width/3-14,16,'#ffeac7');
   });

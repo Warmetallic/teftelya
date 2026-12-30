@@ -12,7 +12,7 @@ async function serveBuild() {
   const server = http.createServer(async (req,res)=>{
     const file = new URL(req.url,'http://localhost').pathname;
     if (file==='/sdk.js') { res.writeHead(200,{'Content-Type':'text/javascript'});res.end();return; }
-    if (file!=='/' && file!=='/exam-preview.html' && !/^\/assets\/[\w./-]+$/.test(file)) {res.writeHead(404).end();return;}
+    if (file!=='/' && file!=='/shop-preview.html' && file!=='/exam-preview.html' && !/^\/assets\/[\w./-]+$/.test(file)) {res.writeHead(404).end();return;}
     const target = path.resolve(dist,'.'+(file==='/'?'/index.html':file));
     if (!target.startsWith(dist+path.sep)) {res.writeHead(404).end();return;}
     try {
@@ -213,12 +213,15 @@ async function testPhone(name,url,bot,language) {
     await tapButton('shop');
     const beforePreview = await wallet();
     await tapButton('shopLooks');
+    await tapButton('looksSpecial');
     await tapButton('offer_beanie');
     await page.waitForFunction(()=>__dbg.buttons.some(b=>b.id==='offer_teacup'));
     assert.equal(await wallet(),beforePreview);
     if(name==='iphone' && language==='ru') await screenshot('hat_preview');
+    await tapButton('offer_dragon');
+    await tapButton('tryPose');
     await tapButton('offer_exam_5');
-    await page.waitForFunction(()=>__dbg.buttons.some(b=>b.id==='offer_bow'));
+    await page.waitForFunction(()=>__dbg.buttons.some(b=>b.id==='offer_pilot'));
     assert.equal(await page.evaluate(()=>__dbg.buttons.some(b=>b.id==='buy' || b.id==='equipShop')),false);
     assert.equal(await wallet(),beforePreview);
     if (name==='iphone' && language==='ru') await screenshot('cosmetics_shelf');
@@ -295,6 +298,21 @@ async function testPhone(name,url,bot,language) {
       // The local example has its own missed exam, isolated from this campaign.
       const saved=await page.evaluate(()=>localStorage.getItem('teft_save'));
       const cloudBefore=structuredClone(cloud);
+      await page.goto(url+'/shop-preview.html');
+      await page.waitForFunction(()=>window.__dbg?.state==='shop' && __dbg.buttons.some(b=>b.id==='offer_dragon'));
+      assert.equal(await wallet(),16620);
+      await tapButton('tryPose'); await tapButton('buy'); await tapButton('equipShop');
+      await page.waitForFunction(()=>__dbg.save.skin==='dragon');
+      assert.equal(await wallet(),11820);
+      await tapButton('wardrobe');await tapButton('pose_2');await tapButton('backShop');
+      await tapButton('looksPrizes');await tapButton('offer_exam_30');
+      assert.equal(await wallet(),11820);
+      await page.reload();
+      await page.waitForFunction(()=>window.__dbg?.state==='shop');
+      assert.equal(await wallet(),16620);
+      assert.equal(await page.evaluate(()=>__dbg.save.skin),'none');
+      assert.equal(await page.evaluate(()=>localStorage.getItem('teft_save')),saved);
+      assert.deepEqual(cloud,cloudBefore);
       await page.goto(url+'/exam-preview.html');
       await page.waitForFunction(()=>window.__dbg?.state==='exams');
       await page.setViewportSize(compact);
