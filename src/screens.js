@@ -197,7 +197,7 @@ function deadScreen(active) {
   [T('runCoins') + ': ' + run.runCoins + (run.usedDouble ? '  ×2' : ''), T('total') + ': ' + coins()].forEach((l, i) => ctx.fillText(l, W / 2, H * 0.28 + 90 + i * 30));
   if (!active) return;
   let y = H * 0.56;
-  if (!run.usedContinue) { button('continue', W / 2, y, 300, 60, T('continueAd'), T('forAd'), true); y += 76; }
+  if (!run.usedContinue && YG.canRequestAd()) { button('continue', W / 2, y, 300, 60, T('continueAd'), T('forAd'), true); y += 76; }
   if (run.cp > 0) { button('cp', W / 2, y, 300, 60, T('fromCp'), T('checkpoint', run.cp), false); y += 76; }
   button('restart', W / 2, y, 300, 60, T('restart'), '', false, run.cp > 0 ? 'neutral' : undefined);
   button('home', W / 2, y + 71, 204, 48, T('pauseMenu'), '', false, 'dim', 20);
@@ -291,7 +291,7 @@ function finishScreen(active) {
   }
   if (!active) return;
   let y = tp.exam ? ticketY+(rt.letter==='S'?108:132) : (isExamTower(N+1) ? ticketY+108 : unlocked ? 557 : 525);
-  if (!run.usedDouble && run.runCoins >= DOUBLE_MIN_COINS) { button('double', W / 2, y, 300, 53, T('doubleAd'), T('forAd'), true); y+=61; }
+  if (!run.usedDouble && run.runCoins >= DOUBLE_MIN_COINS && YG.canRequestAd()) { button('double', W / 2, y, 300, 53, T('doubleAd'), T('forAd'), true); y+=61; }
   button('next', W/2,y,300,52,T('next'),'',false);
   const canShop = firstAffordableUpgrade() || firstAffordableLook();
   if (canShop) button('shop',143,y+59,182,46,T('shop'),'',false,'neutral',20);

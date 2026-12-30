@@ -30,6 +30,7 @@ module.exports = function makeEnv(ctx, opts = {}) {
   Object.defineProperty(global, 'navigator', { value: { language: opts.lang || 'ru-RU', maxTouchPoints: opts.touch ? 1 : 0 }, configurable: true, writable: true });
   global.innerWidth = opts.width || 480; global.innerHeight = opts.height || 854; global.devicePixelRatio = 1;
   global.addEventListener = (n, f) => { listeners['win:' + n] = f; };
+  global.removeEventListener = (n, f) => { if (listeners['win:' + n] === f) delete listeners['win:' + n]; };
   global.localStorage = { getItem: k => store.has(k) ? store.get(k) : null, setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) };
   global.__TEFT_CFG = Object.assign({ sdkWaitMs: 0, sdkInitMs: 50, adStubMs: 0, rewardedStubMs: 0, manualBoot: true }, opts.cfg || {});
   delete global.fetch; if (opts.fetch) global.fetch = opts.fetch;

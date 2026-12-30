@@ -488,6 +488,25 @@ function drawBand() {
     ctx.fillStyle = 'rgba(40,34,32,0.55)'; for (let x = 10; x < W; x += 34) { ctx.beginPath(); ctx.arc(x, y0 + 2 + wave(x), 12 + (x % 3) * 3, 0, 7); ctx.fill(); }
   }
 }
+function drawParticles(behind) {
+  for (const p of particles) {
+    if (!!p.behind !== behind) continue;
+    ctx.globalAlpha = clamp(p.t / p.life, 0, 1);
+    if (p.meat) { ctx.save(); ctx.translate(p.x, p.y - camY); ctx.rotate(p.rot); chunk(0, 0, p.size, p.size * 0.78); ctx.restore(); }
+    else { ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(p.x, p.y - camY, p.size, 0, 7); ctx.fill(); }
+  }
+  ctx.globalAlpha = 1;
+}
+function drawFloatingText(behind) {
+  for (const t of texts) {
+    if (!!t.behind !== behind) continue;
+    const k = t.t; ctx.globalAlpha = 1 - k * k; ctx.fillStyle = t.color; ctx.textAlign = 'center';
+    ctx.font = `900 ${t.big ? 30 : 22}px system-ui, sans-serif`;
+    ctx.lineJoin = 'round'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(30,14,8,0.6)'; // тёмная обводка: читается и поверх Тефы
+    ctx.strokeText(t.str, t.x, t.y - camY - k * TEXT_RISE); ctx.fillText(t.str, t.x, t.y - camY - k * TEXT_RISE);
+  }
+  ctx.globalAlpha = 1;
+}
 function drawWorld() { // всё внутри поля; вызывающий ставит clip и shake
   if (!tower) return;
   if (tower.tp.theme === 'smokehouse')
@@ -503,6 +522,8 @@ function drawWorld() { // всё внутри поля; вызывающий с�
   for (const p of tower.pickups) drawPickup(p);
   for (const f of flies) drawFly(f);
   drawPours(); ctx.restore();
+  drawParticles(true);
+  drawFloatingText(true);
   if (state==='play')drawOutfitFx();
   if (ball.alive || state === 'title' || state === 'finish') drawTefaBall();
   if (ball.alive && ball.tape) {
@@ -511,19 +532,8 @@ function drawWorld() { // всё внутри поля; вызывающий с�
     ctx.lineWidth = 4; ctx.strokeStyle = '#392b28'; ctx.strokeText(label,x,y);
     ctx.fillStyle = '#ffe69e'; ctx.fillText(label,x,y); ctx.restore();
   }
-  for (const p of particles) {
-    ctx.globalAlpha = clamp(p.t / p.life, 0, 1);
-    if (p.meat) { ctx.save(); ctx.translate(p.x, p.y - camY); ctx.rotate(p.rot); chunk(0, 0, p.size, p.size * 0.78); ctx.restore(); }
-    else { ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(p.x, p.y - camY, p.size, 0, 7); ctx.fill(); }
-  }
-  ctx.globalAlpha = 1;
+  drawParticles(false);
   drawBand();
-  for (const t of texts) {
-    const k = t.t; ctx.globalAlpha = 1 - k * k; ctx.fillStyle = t.color; ctx.textAlign = 'center';
-    ctx.font = `900 ${t.big ? 30 : 22}px system-ui, sans-serif`;
-    ctx.lineJoin = 'round'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(30,14,8,0.6)'; // тёмная обводка: читается и поверх Тефы
-    ctx.strokeText(t.str, t.x, t.y - camY - k * TEXT_RISE); ctx.fillText(t.str, t.x, t.y - camY - k * TEXT_RISE);
-  }
-  ctx.globalAlpha = 1;
+  drawFloatingText(false);
 }
 expose({ BZ_BTN, BAND_BOTTOM, drawBg, drawBand, drawWorld, drawHUD, drawPowerMeter, drawPlatform, drawHazard, drawFly, drawPours, drawItem });

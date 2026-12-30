@@ -99,7 +99,7 @@ function checkRules(d) {
   assert.equal(d.ratingFor({...ideal,foodEaten:79},tp).letter,'A');
   assert.equal(d.ratingFor({...ideal,usedContinue:1},tp).letter,'D');
   assert.equal(d.ratingFor({...ideal,time:tp.par+.1},tp).letter,'A');
-  assert.equal(d.fmtTime(tp.par),d.fmtTime(tp.par+.1));
+  assert.notEqual(d.fmtTime(tp.par),d.fmtTime(tp.par+.1));
 }
 
 function summarize(results) {

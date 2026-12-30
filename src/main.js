@@ -119,16 +119,21 @@ async function goPlay(kind) {
   } else enterRun(kind);
   if (!paused && !awaitTap) YG.gameplayStart();
 }
+// Даже досрочно закрытый ролик уже был на экране. Не ставим за ним
+// межстраничную рекламу. Награду по-прежнему даёт только onRewarded.
+function requestRewardedAd() {
+  return YG.showRewarded(() => { lastAdAt = sessionT; });
+}
 async function tryContinue() {
   if (run.replay || run.usedContinue) return;
-  await showAd(() => YG.showRewarded(), result => {
+  await showAd(requestRewardedAd, result => {
     if (result.rewarded) { lastAdAt = sessionT; continueRun(); }
   });
   if (state === 'play' && !paused && !awaitTap) YG.gameplayStart();
 }
 async function tryDouble() {
   if (run.replay || run.usedDouble || run.runCoins < DOUBLE_MIN_COINS) return;
-  await showAd(() => YG.showRewarded(), result => {
+  await showAd(requestRewardedAd, result => {
     if (result.rewarded) { lastAdAt = sessionT; doubleCoins(); }
   });
 }

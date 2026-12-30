@@ -296,5 +296,69 @@ const ctx = new Proxy({}, { get: (t, k) => /Gradient$/.test(k) ? () => ({ addCol
   await transient.boot();
   assert.equal(playerCalls,2);
   assert.deepStrictEqual([transient.dbg().save.tower,transient.dbg().save.cp],[10,1]);
+  // Both devices were open before the computer passed the phone's tower.
+  // An in-flight save must refresh the offline backup without moving the player.
+  cloudRecord=d.migrate({...oldV6,tower:2,earned:582,spent:370,log:{1:{r:'A',t:45}},
+    skins:['sprout','bow','glasses']});
+  const profile=async saved=>{
+    const env=require('./_env')(ctx,{YaGames});
+    if(saved)env.store.set('teft_save',saved);
+    await env.boot();
+    return {env,game:env.dbg(),local:()=>JSON.parse(env.store.get('teft_save'))};
+  };
+  const handset=await profile(),computer=await profile();
+  Object.assign(computer.game.save,{tower:3,cp:1,earned:696,spent:430});
+  computer.game.save.up.meat=1;
+  computer.game.save.log[2]={r:'A',t:66};
+  assert.ok(computer.game.equipSkin('trailFrost'));
+  assert.ok(computer.game.equipSkin('bow'));
+  await computer.env.flush();
+  assert.ok(handset.game.equipSkin('glasses'));
+  await handset.env.flush();
+  assert.deepStrictEqual(cloudRecord.outfit,{...plain,head:'bow',eyes:'glasses',trail:'trailFrost'});
+  assert.equal(handset.game.tower.tp.N,2,'a newer cloud record must not interrupt this run');
+  assert.deepStrictEqual(handset.local(),cloudRecord,'a successful sync refreshes the local backup as well');
+  assert.ok(handset.game.equipSkin('sprout'));
+  await handset.env.flush();
+  assert.equal(cloudRecord.outfit.head,'sprout','a choice made after sync must beat the older cloud hat');
+  assert.equal(cloudRecord.outfit.trail,'trailFrost');
+  readFails=true;
+  assert.ok(handset.game.removeLook('glasses'));
+  await handset.env.flush();
+  const offline=await profile(handset.env.store.get('teft_save'));
+  assert.deepStrictEqual([offline.game.save.tower,offline.game.save.cp,offline.game.coins()],[3,1,266]);
+  assert.deepStrictEqual(offline.game.save.outfit,{...plain,head:'sprout',trail:'trailFrost'});
+  assert.deepStrictEqual(offline.game.save.log,cloudRecord.log);
+  readFails=false;
+  offline.game.persist();
+  await offline.env.flush();
+  const desktopAgain=await profile(computer.env.store.get('teft_save'));
+  assert.deepStrictEqual(desktopAgain.game.snapshot(),offline.game.snapshot());
+  assert.deepStrictEqual(desktopAgain.local(),cloudRecord);
+
+  // The next local change is already queued when the first read returns.
+  // Simulate losing the connection before the queued save can be uploaded.
+  let resumeRead;
+  const waitForRead=new Promise(resolve=>{resumeRead=resolve;});
+  let pendingRead=true;
+  const readNormally=player.getData;
+  player.getData=async()=>{
+    if(!pendingRead)throw Error('offline');
+    pendingRead=false;
+    await waitForRead;
+    return cloudRecord;
+  };
+  cloudRecord={...cloudRecord,tower:4,cp:2};
+  assert.ok(desktopAgain.game.equipSkin('glasses'));
+  assert.ok(desktopAgain.game.equipSkin('bow'));
+  resumeRead();
+  await desktopAgain.env.flush();
+  assert.equal(cloudRecord.outfit.head,'sprout','later choice has not reached the server');
+  assert.equal(desktopAgain.local().tower,4);
+  assert.deepStrictEqual(desktopAgain.local().outfit,{...plain,head:'bow',eyes:'glasses',trail:'trailFrost'});
+  player.getData=readNormally;
+  desktopAgain.game.persist();
+  await desktopAgain.env.flush();
+  assert.deepStrictEqual(desktopAgain.local(),cloudRecord);
   console.log('test_save ok');
 })().catch(e => { console.error(e); process.exit(1); });

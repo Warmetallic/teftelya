@@ -148,7 +148,8 @@ function eat(it) {
   it.dead = true; run.foodEaten++;
   const gain = awardFoodCoins(it.kind);
   ball.mouth = 1; pulse(140);
-  burst(it.x, it.y, FOOD_COLOR[it.kind], 12, 260, 0.5, 5); if (gain) popText(it.x, it.y - 20, '+' + gain, '#ffe08a', isBerserk());
+  burst(it.x, it.y, FOOD_COLOR[it.kind], 12, 260, 0.5, 5, true);
+  if (gain) popText(it.x, it.y - 20, '+' + gain, '#ffe08a', isBerserk(), true);
   sfx.eat(it.kind); onPower(powerAdd(ball.onPlatform === null ? 2 : 1)); flyStreakAdd(1); // еда, пойманная в полёте, заряжает вдвое
 }
 // урон n кусков с точки (fx, fy); false — урон не прошёл (неуязвимость, берсерк, god)

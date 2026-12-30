@@ -160,6 +160,10 @@ function _readLocal() {
 function _writeLocal(obj) { try { if (YG.storage) YG.storage.setItem(SAVE_KEY, JSON.stringify(obj)); } catch (e) {} }
 let cloudStatus = 'local', confirmedCloud = '', pendingCloud = null, writingCloud = false;
 
+// Из другой вкладки может прийти более дальняя башня. До перезапуска
+// продолжаем текущий забег, но в обе копии уже пишем общий прогресс.
+let sharedBackup = null;
+const withBackup = snap => sharedBackup ? mergeSaves(sharedBackup,snap) : snap;
 async function saveToCloud(snap, initialCloud) {
   pendingCloud = { snap, initialCloud };
   if (writingCloud) return;
@@ -173,7 +177,16 @@ async function saveToCloud(snap, initialCloud) {
       // Другое устройство могло пройти башню, пока эта вкладка была открыта.
       const remote = known !== undefined ? known : await YG.getData();
       if (remote === undefined) { cloudStatus = 'local'; continue; }
-      const merged = mergeSaves(remote, next);
+      const merged = mergeSaves(remote, withBackup(next));
+      const needsReload = !sameSave(next,merged);
+      if (needsReload) {
+        sharedBackup = merged;
+        // Выбор, сделанный после чтения облака, должен быть новее уже
+        // увиденной ревизии. Сам образ и башню посреди игры не меняем.
+        if ((merged.equipRev || 0) > (save.equipRev || 0)) save.equipRev = merged.equipRev;
+        // Пока шло чтение, игрок мог уже сделать следующую покупку.
+        _writeLocal(pendingCloud ? withBackup(pendingCloud.snap) : merged);
+      }
       const json = JSON.stringify(merged);
       if ((!currentSave(remote) || !sameSave(remote, merged)) && !await YG.setData(merged)) {
         cloudStatus = 'local';
@@ -181,7 +194,7 @@ async function saveToCloud(snap, initialCloud) {
       }
       confirmedCloud = json;
       // Новую башню другого устройства применяем только при следующем запуске.
-      cloudStatus = sameSave(next, merged) ? 'saved' : 'reload';
+      cloudStatus = needsReload ? 'reload' : 'saved';
     }
   } finally { writingCloud = false; }
 }
@@ -194,6 +207,7 @@ async function loadSave() {
   const localRaw = _readLocal();
   const merged = mergeSaves(cloudRaw, localRaw);
   if (merged.worldSeed === null) merged.worldSeed = crypto.getRandomValues(new Uint32Array(1))[0];
+  sharedBackup = null;
   Object.assign(save, merged);
   if (!currentSave(localRaw) || !sameSave(localRaw, merged)) _writeLocal(merged);
   cloudStatus = cloudRaw === undefined ? 'local' : 'saved';
@@ -205,7 +219,7 @@ async function loadSave() {
 function persist() {
   if (biomePreview()) return;
   const snap = snapshot();
-  _writeLocal(snap);
+  _writeLocal(withBackup(snap));
   saveToCloud(snap);
 }
 expose({ save, coins, loadSave, persist, migrate, mergeSaves, snapshot, UP_MAX, SKIN_ORDER, RANK });

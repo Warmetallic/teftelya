@@ -11,7 +11,7 @@ const sample={v:6,tower:16,worldSeed:42,earned:3200,spent:795,up:{meat:1,crust:2
   log:{5:{r:'S',t:71},10:{r:'S',t:91},15:{r:'S',t:81}}};
 async function session(initial={},lang='ru'){
   const g=makeEnv(ctx,{width:390,height:548,touch:true,
-    instrument:src=>src+'\nexpose({get portrait(){return previewOutfit(fittingActive?(awardTab?awardPick:wardrobePick):null);}});'});
+    instrument:src=>src+'\nexpose({eat,get portrait(){return previewOutfit(fittingActive?(awardTab?awardPick:wardrobePick):null);}});'});
   g.store.set('teft_save',JSON.stringify({v:6,worldSeed:42,...initial}));
   await g.boot();
   const d=g.dbg();d.setLang(lang);
@@ -126,6 +126,19 @@ async function finish(){
   }
   assert.equal(stored().bestFood,61);
 }
+async function pickupClearance(){
+  const {d}=await session({...sample,outfit:complete});
+  d.state='play';
+  for(const [x,vx] of [[38,180],[240,180],[240,-180],[442,-180]]){
+    d.resetFx();
+    Object.assign(d.ball,{x,vx});
+    d.eat({x,y:d.ball.y,kind:'meat'});
+    const t=d.texts.find(t=>t.str.startsWith('+'));
+    assert.ok(t && t.behind && Math.abs(t.x-x)-t.half>=d.ball.r,'amount clears the face at '+x);
+    assert.ok(t.x-t.half>=8 && t.x+t.half<=472,'amount stays inside the playfield');
+    assert.ok(d.particles.length && d.particles.every(p=>p.behind),'food stays behind the outfit');
+  }
+}
 async function motion(wear){
   const {d}=await session({...sample,tower:3,outfit:wear?complete:blank});
   d.startTower(1);d.state='play';
@@ -144,7 +157,7 @@ async function motion(wear){
 }
 (async()=>{
   for(const lang of ['ru','en','tr'])await locked(lang);
-  await mix();await goals();await finish();
+  await mix();await goals();await finish();await pickupClearance();
   assert.deepEqual(await motion(true),await motion(false),'the outfit cannot change a jump');
   console.log('test_outfits ok');
 })().catch(err=>{console.error(err);process.exitCode=1;});

@@ -71,35 +71,49 @@ YG._stubAd = async function (kind, ms) {
   await _sleep(ms);
   YG.adStub = null;
 };
-// Межстраничная. Сама останавливает геймплей; возобновление — задача вызывающего.
-YG.showInterstitial = function () {
-  YG.gameplayStop(); YG.log.push('inter');
-  if (YG.isMock) return YG._stubAd('interstitial', CFG.adStubMs).then(() => ({ shown: true }));
-  return new Promise(resolve => {
-    let done = false; const fin = v => { if (!done) { done = true; resolve(v); } };
-    try {
-      YG.ysdk.adv.showFullscreenAdv({ callbacks: {
-        onClose: wasShown => fin({ shown: !!wasShown }),
-        onError: () => fin({ shown: false }),
-      } });
-    } catch (e) { fin({ shown: false }); }
-  });
+// Бесплатная тестовая реклама доступна только в локальном запуске.
+// Сбой загрузки SDK на площадке не должен открывать пробные награды.
+YG.canRequestAd = function () {
+  if (!YG.isMock) return navigator.onLine !== false;
+  return typeof location === 'undefined' || location.protocol === 'file:' ||
+    ['localhost','127.0.0.1','[::1]'].includes(location.hostname);
 };
-// Rewarded. Награда засчитывается только по onRewarded.
-YG.showRewarded = function () {
-  YG.gameplayStop(); YG.log.push('reward');
-  if (YG.isMock) return YG._stubAd('rewarded', CFG.rewardedStubMs).then(() => ({ rewarded: true }));
+// До открытия ролика можно безопасно отменить запрос, потерявший сеть.
+// После открытия игрой снова управляем только по onClose или onError.
+function requestAd(rewarded, onOpen) {
+  YG.gameplayStop(); YG.log.push(rewarded ? 'reward' : 'inter');
+  const result = ok => rewarded ? { rewarded:ok } : { shown:ok };
+  if (!YG.canRequestAd()) return Promise.resolve(result(false));
+  if (YG.isMock) return YG._stubAd(rewarded?'rewarded':'interstitial',
+    rewarded?CFG.rewardedStubMs:CFG.adStubMs).then(()=>result(true));
   return new Promise(resolve => {
-    let rewarded = false, done = false; const fin = () => { if (!done) { done = true; resolve({ rewarded }); } };
+    let credited=false, opened=false, done=false;
+    const finish = shown => {
+      if (done) return;
+      done = true;
+      window.removeEventListener('offline',offline);
+      resolve(result(rewarded ? credited : !!shown));
+    };
+    const offline = () => { if (!opened && !credited) finish(false); };
+    const callbacks = {
+      onOpen: () => {
+        if (done || opened) return;
+        opened = true;
+        onOpen?.();
+      },
+      onClose: finish,
+      onError: () => finish(false),
+    };
+    if (rewarded) callbacks.onRewarded = () => { if (!done) credited=true; };
+    window.addEventListener('offline',offline);
     try {
-      YG.ysdk.adv.showRewardedVideo({ callbacks: {
-        onRewarded: () => { rewarded = true; },
-        onClose: () => fin(),
-        onError: () => fin(),
-      } });
-    } catch (e) { fin(); }
+      if (rewarded) YG.ysdk.adv.showRewardedVideo({callbacks});
+      else YG.ysdk.adv.showFullscreenAdv({callbacks});
+    } catch (e) { finish(false); }
   });
-};
+}
+YG.showInterstitial = () => requestAd(false);
+YG.showRewarded = onOpen => requestAd(true,onOpen);
 YG.onPause = function (cb) { try { if (YG.ysdk) YG.ysdk.on('game_api_pause', cb); } catch (e) {} };
 YG.onResume = function (cb) { try { if (YG.ysdk) YG.ysdk.on('game_api_resume', cb); } catch (e) {} };
 YG._getPlayer = async function () {

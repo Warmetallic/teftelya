@@ -2,10 +2,10 @@
 // ---------- эффекты: частицы, крошки, всплывающие тексты, куски мяса ----------
 let particles = [], texts = [];
 const TEXT_RISE = 70; // надпись всплывает на 70 px за свою секунду жизни
-function burst(x, y, color, n, spd = 220, life = 0.6, size = 4) {
+function burst(x, y, color, n, spd = 220, life = 0.6, size = 4, behind = false) {
   for (let i = 0; i < n; i++) {
     const a = rnd(0, Math.PI * 2), s = rnd(spd * 0.3, spd);
-    particles.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 60, life, t: life, color, size: rnd(size * 0.6, size * 1.4), g: 500 });
+    particles.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 60, life, t: life, color, behind, size: rnd(size * 0.6, size * 1.4), g: 500 });
   }
 }
 function crumbs(x, y) {
@@ -13,8 +13,17 @@ function crumbs(x, y) {
 }
 // надпись целиком в поле: полуширину оцениваем по числу букв (замер node-canvas: крупный шрифт до 9.5 px на половину буквы,
 // мелкий до 6.6), высота строки — 34 и 26 px
-function popText(x, y, str, color, big = false) {
-  const half = String(str).length * (big ? 9.5 : 6.6), lh = big ? 34 : 26; x = clamp(x, half + 8, W - half - 8);
+function popText(x, y, str, color, big = false, besideTefa = false) {
+  const half = String(str).length * (big ? 9.5 : 6.6), lh = big ? 34 : 26;
+  if (besideTefa) {
+    // Подбор чаще всего происходит прямо перед лицом. Оставляем сумму
+    // позади движения, у стены выбираем сторону, где хватает места.
+    const gap = Math.max(ball.r * (big ? 1.6 : 1),42) + half + 8;
+    const sign = Math.abs(ball.vx)>30 ? -Math.sign(ball.vx) : (x<ball.x?-1:1);
+    const target = ball.x + sign * gap;
+    x = target>=half+8 && target<=W-half-8 ? target : ball.x-sign*gap;
+  }
+  x = clamp(x, half + 8, W - half - 8);
   // заметные надписи (моложе 0.7 с), чьи прямоугольники задевают новую на её текущей высоте, не дают налезть: новая встаёт
   // на строку выше самой верхней из них; все всплывают с одной скоростью TEXT_RISE, так что зазор сохраняется
   const at = o => o.y - o.t * TEXT_RISE;
@@ -23,7 +32,7 @@ function popText(x, y, str, color, big = false) {
     if (!near.length) break;
     y = Math.min(...near.map(o => at(o) - Math.max(o.lh, lh)));
   }
-  texts.push({ x, y, str, color, t: 0, big, half, lh });
+  texts.push({ x, y, str, color, t: 0, big, half, lh, behind:besideTefa });
 }
 function loseMeat(fromX, fromY, n) { // куски фарша отлетают от Тефы
   for (let i = 0; i < n; i++) {

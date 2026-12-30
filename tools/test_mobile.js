@@ -46,7 +46,9 @@ async function testPhone(name,url,bot,language) {
         getPlayer:async()=>({isAuthorized:()=>true,getData:readTestProfile,setData:writeTestProfile}),
         features:{LoadingAPI:{ready:()=>{window.readyMs=Math.round(performance.now());}}},
         adv:{showRewardedVideo:({callbacks})=>{
-          if(window.testRewardEnabled) callbacks.onRewarded();
+          callbacks.onOpen();
+          if(window.testRewardEnabled) { callbacks.onRewarded(); callbacks.onRewarded(); }
+          callbacks.onClose();
           callbacks.onClose();
         }},
       })};
@@ -80,6 +82,9 @@ async function testPhone(name,url,bot,language) {
       assert.ok(Object.values(incoming.up).some(level=>level>0));
       assert.deepEqual(await page.evaluate(()=>__dbg.save.up),incoming.up);
       assert.equal(await page.evaluate(()=>__dbg.run.cp),1);
+      assert.equal(await page.evaluate(()=>__dbg.save.outfit.landing),'landFlour');
+      assert.deepEqual(await page.evaluate(()=>__dbg.save.log),incoming.log);
+      assert.deepEqual(await page.evaluate(()=>__dbg.save.seenAwards),incoming.seenAwards);
     }
     for(let i=0;i<2 && await page.evaluate(()=>__dbg.lang)!==language;i++) await tapButton('language');
     await label('play',play);
@@ -249,6 +254,15 @@ async function testPhone(name,url,bot,language) {
       if(n===1) {
         await screenshot('first_finish');
         const prize=await page.evaluate(()=>__dbg.run.runCoins);
+        await tapButton('awards');await tapButton('wear');await tapButton('outfitTab');
+        await tapButton('slot_landing');await tapButton('backFinish');
+        await page.waitForFunction(()=>__dbg.buttons.some(b=>b.id==='double'));
+        assert.equal(await page.evaluate(()=>__dbg.run.runCoins),prize);
+        assert.equal(await page.evaluate(()=>__dbg.save.outfit.landing),'landFlour');
+        await context.setOffline(true);
+        await page.waitForFunction(()=>!navigator.onLine && !__dbg.buttons.some(b=>b.id==='double'));
+        await context.setOffline(false);
+        await page.waitForFunction(()=>__dbg.buttons.some(b=>b.id==='double'));
         await tapButton('shop');await tapButton('buy');await tapButton('backFinish');
         const bought=await wallet();
         await tapButton('double');
@@ -259,6 +273,8 @@ async function testPhone(name,url,bot,language) {
         await page.waitForFunction(()=>__dbg.run.usedDouble);
         assert.equal(await wallet(),bought+prize);
         await page.waitForFunction(()=>!__dbg.buttons.some(b=>b.id==='double'));
+        if(language==='ru')await screenshot('after_double');
+        console.log('reward',language, {prize,bought,after:await wallet()});
       }
       if(n===5) {
         const beforePurchase=await wallet();
@@ -270,6 +286,8 @@ async function testPhone(name,url,bot,language) {
         await tapButton('wardrobe');
         await page.waitForFunction(()=>__dbg.state==='wardrobe' && __dbg.save.skin==='sprout');
         if(language==='ru')await screenshot('wardrobe');
+        await tapButton('slot_trail');await tapButton('wearItem_trailFrost');await tapButton('wear');
+        assert.equal(await page.evaluate(()=>__dbg.save.outfit.trail),'trailFrost');
         await tapButton('backShop');await tapButton('offer_glasses');
         await tapButton('unequipShop');
         assert.equal(await page.evaluate(()=>__dbg.save.outfit.head),'sprout');
@@ -292,12 +310,14 @@ async function testPhone(name,url,bot,language) {
     await page.reload();
     await ready();
     assert.equal(await wallet(),balance);
+    assert.equal(await page.evaluate(()=>__dbg.save.outfit.landing),'landFlour');
     assert.equal(await page.evaluate(()=>__dbg.tower.tp.N),name==='android'?2:6);
     if (name==='iphone') {
       assert.equal(await page.evaluate(()=>__dbg.save.skin),'glasses');
       assert.ok(await page.evaluate(()=>__dbg.save.skins.includes('sprout')));
       assert.equal(await page.evaluate(()=>__dbg.save.outfit.head),'sprout');
       assert.equal(await page.evaluate(()=>__dbg.save.outfit.eyes),'glasses');
+      assert.equal(await page.evaluate(()=>__dbg.save.outfit.trail),'trailFrost');
     }
     if (language==='ru') {
       // The local example has its own missed exam, isolated from this campaign.
@@ -366,9 +386,44 @@ async function testPhone(name,url,bot,language) {
       assert.deepEqual(cloud,cloudBefore);
     }
     assert.deepEqual(errors,[]);
+    const campaign=await page.evaluate(()=>localStorage.getItem('teft_save'));
+    assert.deepEqual(JSON.parse(campaign),cloud);
     console.log(name,language,engine.name(),browser.version(),device.viewport,
       'first/reload '+first+'/'+repeat+' ms, tower '+cloud.tower+', checkpoint '+cloud.cp+', coins '+(cloud.earned-cloud.spent));
+    return campaign;
   } finally {await browser.close();}
+}
+
+// Return to a desktop with the stale local checkpoint from the first browser.
+// Only the test SDK can supply the intervening WebKit purchases and record.
+async function backToDesktop(url,previous,language){
+  const browser=await profiles.android.engine.launch();
+  try{
+    const context=await browser.newContext({locale:language,viewport:{width:1280,height:720}});
+    await context.exposeFunction('readTestProfile',()=>structuredClone(cloud));
+    await context.exposeFunction('writeTestProfile',data=>{cloud=data;});
+    await context.addInitScript(saved=>{
+      if(!localStorage.getItem('teft_save'))localStorage.setItem('teft_save',saved);
+      window.YaGames={init:async()=>({getStorage:async()=>localStorage,
+        getPlayer:async()=>({isAuthorized:()=>true,getData:readTestProfile,setData:writeTestProfile})})};
+    },previous);
+    const expected=structuredClone(cloud), page=await context.newPage();
+    assert.equal(JSON.parse(previous).tower,2);
+    assert.equal(expected.tower,6);
+    await page.goto(url);
+    await page.waitForFunction(()=>window.__dbg?.state==='title' && __dbg.buttons.length);
+    assert.deepEqual(await page.evaluate(()=>__dbg.snapshot()),expected);
+    assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('teft_save'))),expected);
+    const position=await page.evaluate(()=>{
+      const {view,buttons}=__dbg, b=buttons.find(b=>b.id==='wardrobe');
+      return [view.offX+b.x*view.scale,view.offY+b.y*view.scale];
+    });
+    await page.mouse.click(...position);
+    await page.waitForFunction(()=>__dbg.state==='wardrobe' && __dbg.buttons.some(b=>b.id==='slot_eyes'));
+    if(language==='ru')await page.screenshot({path:path.join(root,'shots','pc_synced_wardrobe.png')});
+    assert.deepEqual(cloud,expected);
+    console.log('desktop return',language,expected.tower,expected.earned-expected.spent,Object.values(expected.outfit).join(','));
+  }finally{await browser.close();}
 }
 
 (async()=>{
@@ -379,8 +434,9 @@ async function testPhone(name,url,bot,language) {
     const url='http://127.0.0.1:'+server.address().port;
     for (const language of Object.keys(labels)) {
       cloud={v:6,tower:1,worldSeed:42};
-      await testPhone('android',url,bot,language);
+      const previous=await testPhone('android',url,bot,language);
       await testPhone('iphone',url,bot,language);
+      await backToDesktop(url,previous,language);
     }
   } finally {server.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});
