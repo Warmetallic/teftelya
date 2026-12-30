@@ -34,6 +34,30 @@ const ctx = new Proxy({}, { get: (t, k) => /Gradient$/.test(k) ? () => ({ addCol
   const b=d.ball, charges=d.chargesMax();
   const frames=n=>{for(let i=0;i<n;i++) g.step();};
   const finger=(event,x,id=1)=>g.touch(event,x,760,id);
+  const stayOnPlate=(label,input)=>{
+    const {x,y,onPlatform}=b;
+    assert.notStrictEqual(onPlatform,null);
+    input?.();
+    frames(8);
+    assert.deepStrictEqual([b.x,b.y,b.vx,b.onPlatform,b.charges],[x,y,0,onPlatform,charges],label);
+  };
+
+  for (const key of ['KeyA','KeyD','ArrowLeft','ArrowRight']) {
+    stayOnPlate(key+' не сдвигает Тефу и не даёт разбега',()=>g.key(key));
+    g.keyUp(key);
+  }
+
+  // Начинаем смещение на спуске и держим клавишу до и после посадки.
+  const floor=b.y+b.r, startPlate=b.onPlatform;
+  g.key('Space');
+  for(let i=0;i<100 && (b.vy<0 || floor-b.y-b.r>50);i++) g.step();
+  g.key('KeyD'); g.step();
+  assert.ok(b.onPlatform===null && b.vx>0, 'в полёте направление действует');
+  for(let i=0;i<20 && b.onPlatform===null;i++) g.step();
+  assert.strictEqual(b.onPlatform,startPlate);
+  stayOnPlate('удержание направления после посадки не продолжает движение');
+  g.keyUp('KeyD'); g.keyUp('Space');
+  d.restartTower();
 
   finger('pointerdown',185);
   assert.ok(b.onPlatform===null && b.vy<0 && b.charges===charges-1, 'касание у нижнего края сразу запускает прыжок');
@@ -64,16 +88,16 @@ const ctx = new Proxy({}, { get: (t, k) => /Gradient$/.test(k) ? () => ({ addCol
   for (const controls of ['touch','keyboard']) {
     d.restartTower();
     const plate=d.platforms.find(p=>p.id===d.tower.path[1]);
+    const needsBoost=b.y+b.r-plate.y >= 2*d.ROW_H;
     const dir=Math.sign(plate.x-b.x), key=dir<0?'ArrowLeft':'ArrowRight';
     if (controls==='touch') {
       finger('pointerdown',185); finger('pointermove',185+dir*30);
     } else {
       const start=b.x;
-      g.key(key); frames(3);
-      assert.ok(dir*(b.x-start)>0 && b.onPlatform!==null && b.charges===charges);
-      g.key('Space');
+      stayOnPlate('направление можно зажать заранее',()=>g.key(key));
+      g.key('Space'); g.step();
+      assert.ok(dir*(b.x-start)>0 && b.onPlatform===null && b.charges===charges-1, 'зажатая клавиша действует с первого кадра полёта');
     }
-    const needsBoost=d.ball.y+d.ball.r-plate.y >= 2*d.ROW_H;
     let braking=false, boosted=false;
     for(let i=0;i<110 && b.onPlatform!==plate.id;i++) {
       if (!braking && dir*(plate.x-b.x)<22) {
@@ -92,7 +116,10 @@ const ctx = new Proxy({}, { get: (t, k) => /Gradient$/.test(k) ? () => ({ addCol
     assert.equal(b.onPlatform,plate.id,controls+' lands on the chosen plate');
     assert.equal(b.charges,charges);
     frames(3); assert.equal(b.onPlatform,plate.id, 'посадка не запускает прыжок сама');
-    if (controls==='touch') finger('pointerup',185); else g.keyUp('Space');
+    if (controls==='touch') {
+      stayOnPlate('сдвиг пальца без отрыва после посадки не вызывает ходьбу',()=>finger('pointermove',215));
+      finger('pointerup',215);
+    } else g.keyUp('Space');
   }
   // Максимальный разрыв генератора преодолевается и при 30 кадрах в секунду.
   d.restartTower();

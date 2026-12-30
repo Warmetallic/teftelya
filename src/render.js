@@ -347,6 +347,14 @@ function drawBzBtn() {
   ctx.translate(BZ_BTN.x, BZ_BTN.y); ctx.scale(2.6, 2.6); ctx.fillStyle = '#5a2d0c'; // та же молния, что у шкалы
   ctx.beginPath(); ctx.moveTo(3, -11); ctx.lineTo(-6, 1); ctx.lineTo(-1, 1); ctx.lineTo(-3, 11); ctx.lineTo(6, -2); ctx.lineTo(1, -2); ctx.closePath(); ctx.fill();
   ctx.restore();
+  if (!touchHints) {
+    ctx.save(); ctx.translate(BZ_BTN.x, BZ_BTN.y + 48);
+    ctx.fillStyle = '#382513'; rrect(-32,-13,64,28,7); ctx.fill();
+    ctx.strokeStyle = '#ffe08a'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = '#ffedb5'; ctx.font = 'bold 17px system-ui, sans-serif';
+    ctx.textAlign = 'center'; ctx.fillText('Shift',0,7);
+    ctx.restore();
+  }
 }
 const PAUSE_BTN = {x:W/2, y:33, radius:22};
 function drawPauseControl() {

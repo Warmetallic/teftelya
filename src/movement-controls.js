@@ -8,7 +8,9 @@ const AIR_JUMP_SPEED = Math.sqrt(2 * GRAV * JUMP_MAX_H);
 const SHORT_JUMP_SPEED = Math.sqrt(2 * GRAV * 155);
 const MOVE_KEYS = { ArrowLeft:-1, KeyA:-1, ArrowRight:1, KeyD:1 };
 const JUMP_KEYS = new Set(['Space','ArrowUp','KeyW','Enter']);
+const POWER_KEYS = new Set(['KeyE','ShiftLeft','ShiftRight']);
 const heldMoveKeys = new Set();
+let touchHints = navigator.maxTouchPoints > 0 && !window.matchMedia?.('(pointer: fine)').matches;
 let steeringTouch = null, touchAxis = 0, directMovement = false, jumpOwner = null;
 
 function clearMovement() {
@@ -36,12 +38,13 @@ function releaseJump(owner) {
 }
 function movePlayer(dt) {
   if (!directMovement || ball.tape || ball.stuck) return;
-  let axis = touchAxis;
-  for (const key of heldMoveKeys) axis += MOVE_KEYS[key];
-  const grounded = ball.onPlatform !== null;
-  const speed = clamp(axis,-1,1) * (grounded ? 295 : VX_MAX);
-  const maxChange = 3400*dt;
-  ball.vx += clamp(speed-ball.vx,-maxChange,maxChange);
-  if (grounded) ball.x = clamp(ball.x+ball.vx*dt,ball.r,W-ball.r);
+  // Направление можно зажать заранее. На опоре двигают только лёд и сама платформа.
+  if (ball.onPlatform === null) {
+    let axis = touchAxis;
+    for (const key of heldMoveKeys) axis += MOVE_KEYS[key];
+    const speed = clamp(axis,-1,1) * VX_MAX;
+    const maxChange = 3400*dt;
+    ball.vx += clamp(speed-ball.vx,-maxChange,maxChange);
+  }
   if (!steeringTouch && !heldMoveKeys.size && !jumpOwner && ball.vx === 0) directMovement = false;
 }

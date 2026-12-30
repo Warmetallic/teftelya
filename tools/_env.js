@@ -27,7 +27,7 @@ module.exports = function makeEnv(ctx, opts = {}) {
     getBoundingClientRect: () => ({ left: 0, top: 0 }), style: {} };
   global.window = global;
   global.document = { getElementById: () => cv, addEventListener: (n, f) => { listeners['doc:' + n] = f; }, hidden: false, querySelectorAll: () => opts.scriptTags || [] };
-  Object.defineProperty(global, 'navigator', { value: { language: opts.lang || 'ru-RU' }, configurable: true, writable: true });
+  Object.defineProperty(global, 'navigator', { value: { language: opts.lang || 'ru-RU', maxTouchPoints: opts.touch ? 1 : 0 }, configurable: true, writable: true });
   global.innerWidth = opts.width || 480; global.innerHeight = opts.height || 854; global.devicePixelRatio = 1;
   global.addEventListener = (n, f) => { listeners['win:' + n] = f; };
   global.localStorage = { getItem: k => store.has(k) ? store.get(k) : null, setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) };

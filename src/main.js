@@ -185,6 +185,7 @@ function inJournal(x,y) {
 }
 cv.addEventListener('pointerdown', e => {
   e.preventDefault();
+  touchHints = e.pointerType === 'touch';
   const playing=state==='play' && !paused && !awaitTap && !adBusy;
   const [x,y]=toGame(e,playing ? worldView : view);
   if (e.pointerType === 'touch' && state === 'play' && booted && !paused && !awaitTap && !adBusy && ball.alive) {
@@ -220,12 +221,14 @@ cv.addEventListener('wheel',e=>{
 },{passive:false});
 cv.addEventListener('contextmenu', e => e.preventDefault());
 window.addEventListener('keydown', e => {
-  const direction=MOVE_KEYS[e.code], jump=JUMP_KEYS.has(e.code), act=e.code==='KeyE';
+  const direction=MOVE_KEYS[e.code], jump=JUMP_KEYS.has(e.code), act=POWER_KEYS.has(e.code);
   const pauseKey=e.code==='Escape' || e.code==='KeyP';
   if (!direction && !jump && !act && !pauseKey) return;
+  if (act && (e.altKey || e.ctrlKey || e.metaKey || state!=='play' || awaitTap)) return;
   e.preventDefault();
   if (e.repeat) return;
   if (!booted || adBusy || paused) return;
+  touchHints = false;
   if (awaitTap) { onTap(W / 2, H / 2); return; }
   if (pauseKey) {
     if (state==='play') onTap(PAUSE_BTN.x,PAUSE_BTN.y);

@@ -7,6 +7,37 @@ const ctx = new Proxy({}, { get: (t, k) => k === 'fillText' ? s => texts.push(St
     : k === 'fillRect' ? (x, y, w, h) => rects.push({ x, y, w, h, fill }) : /Gradient$/.test(k) ? () => ({ addColorStop: noop }) : noop,
   set: (t, k, v) => { if (k === 'fillStyle' || k === 'strokeStyle') styles.push(String(v)); if (k === 'fillStyle') fill = String(v); if (k === 'shadowBlur' && v > 0) glows.push(v); return true; } });
 (async () => {
+  // На телефоне остаётся молния. На компьютере рядом с ней видна клавиша.
+  for (const touch of [false, true]) {
+    const game = require('./_env')(ctx, {touch});
+    const d = game.dbg();
+    await game.boot();
+    for (const lang of ['ru', 'en', 'tr']) {
+      d.setLang(lang);
+      texts.length = 0; d.titleScreen();
+      assert.ok(texts.includes(d.T(touch ? 'thumbHint' : 'hint1')));
+      assert.equal(texts.some(line => line.includes('Shift')), !touch);
+    }
+    d.setLang('ru');
+    d.state = 'play';
+    texts.length = 0; d.drawHUD();
+    assert.ok(!texts.includes('Shift'));
+    d.power.v = d.POWER_FULL - 1;
+    Object.assign(d.items[0], {x:d.ball.x, y:d.ball.y});
+    d.update(.016);
+    assert.ok(d.texts.some(t => t.str === (touch ? 'Жми на молнию!' : 'Жми Shift!')));
+    texts.length = 0; d.drawHUD();
+    assert.equal(texts.includes('Shift'), !touch);
+    if (touch) {
+      game.key('ArrowRight'); game.keyUp('ArrowRight');
+      texts.length = 0; d.drawHUD();
+      assert.ok(texts.includes('Shift'), 'внешняя клавиатура на сенсорном устройстве');
+      game.touch('pointerdown', d.BZ_BTN.x, d.BZ_BTN.y);
+    } else game.key('ShiftRight');
+    assert.ok(d.isBerserk());
+    texts.length = 0; d.drawHUD();
+    assert.ok(!texts.includes('Shift'));
+  }
   for (const size of [[480, 854], [1280, 720]]) {
     const g = require('./_env')(ctx, { width: size[0], height: size[1] }); const d = g.dbg(); await d.YG.init(); await d.loadSave();
     d.drawTefa(ctx, 100, 100, 40, { sx: 1.1, sy: 0.9, tilt: 0.2, face: 0.5, mouth: 0.5, blink: true, hot: 0.5, berserk: true, alpha: 0.5 });

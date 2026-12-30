@@ -37,7 +37,7 @@ const berserk = async (g, d) => { await up(g, d, 4); d.powerAdd(d.POWER_FULL); d
 const knife = async (g, d) => {
   const k = d.hazards.find(h => h.type === 'knife'), start = d.platforms.find(p => Math.abs(p.y - (k.y + 115)) < 1);
   await up(g, d, start.row); d.resetPours(1e9); d.resetFlies(); k.t = 1.35; steps(g, 12); };
-// шкала полна: шкалу добиваем настоящей едой, чтобы сработало событие — Тефа светится, над ней «Жми на молнию!», внизу справа кнопка берсерка
+// Шкалу заполняем настоящей едой, чтобы проверить подсказку и кнопку берсерка.
 const charged = async (g, d) => { await up(g, d, 4); d.resetPours(1e9); d.power.v = d.POWER_FULL - 1; const it = d.items.find(i => !i.dead); it.x = d.ball.x; it.y = d.ball.y; steps(g, 20); };
 // последний кусок: три укуса, испуганное лицо, красная пульсация
 const lastPiece = async (g, d) => { await up(g, d, 4); d.resetPours(1e9); d.ball.mass = 1; steps(g, 70); };
@@ -63,7 +63,6 @@ const finish = async (g, d) => { d.state = 'play'; d.run.foodEaten = Math.round(
 (async () => {
   await shoot('title', 480, 854, async g => { g.step(); });
   await shoot('resume_modifiers_phone', 390, 548, (g, d) => {
-    navigator.maxTouchPoints = 1;
     function tapMenu(id) {
       const {x, y} = d.buttons.find(b => b.id === id);
       const px = d.view.offX + x * d.view.scale, py = d.view.offY + y * d.view.scale;
@@ -75,13 +74,14 @@ const finish = async (g, d) => { d.state = 'play'; d.run.foodEaten = Math.round(
     tapMenu('pauseMenu');
     if (!d.buttons.some(b => b.label === d.T('resumeTower')) || !d.tower.tp.mods.length)
       throw new Error('Для снимка нужно меню начатой башни с модификатором');
-  }, {store: {teft_save: JSON.stringify({v:4, tower:6, log:{5:{r:'A',t:81},4:{r:'B',t:73},3:{r:'A',t:46}}})}});
+  }, {touch:true, store: {teft_save: JSON.stringify({v:4, tower:6, log:{5:{r:'A',t:81},4:{r:'B',t:73},3:{r:'A',t:46}}})}});
   await shoot('title_cp', 480, 854, async g => { g.step(); }, { store: { teft_save: JSON.stringify({ v: 4, earned: 0, spent: 0, up: {}, skins: [], skin: 'none', tower: 2, log: { 1: { r: 'A', t: 120 } }, cp: 1 }) } });
   await shoot('play', 480, 854, play);
   await shoot('phone_full_width',390,548,play);
   await shoot('hazards', 480, 854, hazards, tower3);
   await shoot('berserk', 480, 854, berserk);
   await shoot('charged', 480, 854, charged);
+  await shoot('charged_touch', 390, 548, charged, {touch:true});
   await shoot('last_piece', 480, 854, lastPiece);
   await shoot('cheese', 480, 854, cheese, tower3);
   await shoot('pour', 480, 854, pour);

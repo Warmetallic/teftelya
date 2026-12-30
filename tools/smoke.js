@@ -18,19 +18,19 @@ async function runFlow(opts) {
   g.tap(240, 100); assert.strictEqual(d.state, 'title', 'тап мимо кнопки не стартует');
   const play = btn(d, 'play'); g.tap(play.x, play.y); await g.flush(); assert.strictEqual(d.state, 'play'); assert.strictEqual(d.YG.log.at(-1), 'start');
   const c0 = d.ball.charges; g.tap(300, 300); assert.strictEqual(d.ball.charges, c0 - 1, 'тап в игре — прыжок');
-  const airborne = () => [d.ball.x, d.ball.y, d.ball.vx, d.ball.vy, d.ball.charges, d.run.time, d.run.runCoins, d.run.cp];
+  const runSnapshot = () => [d.ball.x, d.ball.y, d.ball.vx, d.ball.vy, d.ball.onPlatform, d.ball.charges, d.run.time, d.run.runCoins, d.run.cp];
   g.step();
-  const frozen = airborne();
+  const frozen = runSnapshot();
   const press = id => { const b=btn(d,id); assert.ok(b,id); g.tap(b.x,b.y); };
   g.key('Escape'); g.step(); press('pauseMenu'); g.step();
   assert.equal(d.state,'title');
   press('shop'); steps(g,90); assert.equal(d.state,'shop');
   press('backTitle'); g.step();
-  assert.deepStrictEqual(airborne(),frozen);
+  assert.deepStrictEqual(runSnapshot(),frozen);
   assert.equal(d.YG.gameplayActive,false);
   d.forceAdReady(); press('play');
   assert.equal(d.state,'play'); assert.equal(d.YG.gameplayActive,true);
-  assert.deepStrictEqual(airborne(),frozen);
+  assert.deepStrictEqual(runSnapshot(),frozen);
   assert.ok(!d.YG.log.includes('inter'));
   // кнопка берсерка (плейтест владельца v2.2a, вместо тапа по Тефе): при полной шкале внизу справа — тап по ней включает
   // суперсилу без траты заряда, и в воздухе тоже; без полной шкалы, во время берсерка и после лимита кнопки нет — там
@@ -94,11 +94,33 @@ async function runFlow(opts) {
   d.pauseGame(); g.hide(); g.fire('blur'); g.show(); g.fire('focus');
   assert.ok(d.paused && !d.YG.gameplayActive, 'возврат во вкладку не снимает паузу, запрошенную площадкой');
   d.resumeGame(); assert.ok(d.awaitTap);
+  g.key('ShiftLeft'); g.keyUp('ShiftLeft');
+  assert.ok(d.awaitTap && d.powerReady(), 'Shift на паузе не продолжает игру и не тратит берсерк');
   g.tap(d.BZ_BTN.x, d.BZ_BTN.y); assert.ok(!d.awaitTap); assert.strictEqual(d.ball.charges, ch, 'тап после паузы — не прыжок');
   assert.ok(!d.isBerserk(), 'и не суперсила, даже по кнопке с полной шкалой');
-  g.key('ArrowLeft'); assert.equal(d.ball.charges,ch); g.step();
-  g.key('Space'); assert.strictEqual(d.ball.charges, ch - 1); assert.ok(d.ball.vx<0); g.keyUp('ArrowLeft'); g.keyUp('Space');
-  d.powerAdd(d.POWER_FULL); g.key('KeyE'); assert.ok(d.isBerserk(), 'клавиша E включает суперсилу'); d.endBerserk();
+  for (const key of ['ShiftLeft', 'ShiftRight']) {
+    d.resetPower();
+    const standing = runSnapshot();
+    g.key(key); g.keyUp(key);
+    assert.ok(!d.isBerserk() && d.power.used === 0, key + ' при пустой шкале не тратит берсерк');
+    assert.deepStrictEqual(runSnapshot(), standing, key + ' при пустой шкале не запускает прыжок');
+    d.powerAdd(d.POWER_FULL);
+    g.key(key); g.keyUp(key);
+    assert.ok(d.isBerserk() && d.power.used === 1, key + ' включает берсерк');
+    assert.deepStrictEqual(runSnapshot(), standing, key + ' не меняет движение и не тратит заряд прыжка');
+  }
+  d.resetPower();
+  const startX = d.ball.x;
+  g.key('ArrowLeft'); g.step();
+  assert.deepStrictEqual([d.ball.x, d.ball.vx, d.ball.charges], [startX, 0, ch], 'на опоре нет ходьбы и разгона');
+  g.key('Space'); assert.strictEqual(d.ball.charges, ch - 1);
+  g.step(); assert.ok(d.ball.vx < 0 && d.ball.x < startX, 'зажатая стрелка действует в полёте');
+  g.keyUp('ArrowLeft'); g.keyUp('Space');
+  d.powerAdd(d.POWER_FULL);
+  const flight = runSnapshot();
+  g.key('KeyE'); g.keyUp('KeyE'); assert.ok(d.isBerserk(), 'клавиша E включает суперсилу');
+  assert.deepStrictEqual(runSnapshot(), flight, 'E сохраняет траекторию и заряды в воздухе');
+  d.endBerserk();
   { // клавиатура в миске (спека v2.2a §6.3): первая клавиша прыжка только отлепляет и тратит заряд, вторая прыгает
     const b = d.ball, gum = { id: 9300, type: 'gum', x: b.x, y: b.y + b.r, w: 120, row: 0 }; d.platforms.push(gum);
     b.onPlatform = null; d.landOn(gum); b.charges = 3;

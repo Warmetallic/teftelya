@@ -130,7 +130,7 @@ function titleScreen() {
   clearButtons(); dim(0.6);
   const playY = H / 2, playHeight = 60;
   const debut = towerMilestones().find(u => u.tower === tower.tp.N);
-  const hints = [T(navigator.maxTouchPoints>0?'thumbHint':'hint1'), T('hint2'), T('hint.' + (debut ? debut.type : tower.tp.theme))];
+  const hints = [T(touchHints?'thumbHint':'hint1'), T(touchHints?'hint2':'powerKeys'), T('hint.' + (debut ? debut.type : tower.tp.theme))];
   const modifier = modifiersText(tower.tp);
   const lineHeight = 28;
   const lastHintY = playY - 66 - (modifier ? lineHeight : 0);

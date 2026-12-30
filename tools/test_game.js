@@ -73,8 +73,8 @@ const ctx = new Proxy({}, { get: (t, k) => /Gradient$/.test(k) ? () => ({ addCol
   d.restartTower(); collectKetchup(1);
   assert.equal(d.run.runCoins,2,'после нового забега двадцатая монета еды даёт бонус');
   d.save.up.spice = 0;
-  // шкала впервые за сессию полна — над Тефой подсказка «Жми на молнию!» (кнопка берсерка); в следующий раз её нет (спека v2.1.1 §4.1)
-  const hints = () => d.texts.filter(t => t.str === 'Жми на молнию!').length;
+  // На компьютере при первой полной шкале подсказываем горячую клавишу.
+  const hints = () => d.texts.filter(t => t.str === 'Жми Shift!').length;
   for (const [k, want, msg] of [[2, 1, 'подсказка при первой полной шкале'], [3, 0, 'за сессию подсказка одна']]) {
     d.startTower(1); d.state = 'play'; d.resetFx(); d.power.v = d.POWER_FULL - 1;
     const food = d.items[k]; food.x = ball.x; food.y = ball.y; d.update(0.016);

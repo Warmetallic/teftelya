@@ -184,6 +184,11 @@ async function testPhone(name,url,bot,language) {
       if (language==='ru') await screenshot('touch_jump');
       await page.waitForFunction(id=>__dbg.ball.onPlatform===id,plate.id,{timeout:3500});
       assert.ok(await page.evaluate(()=>__dbg.ball.charges===__dbg.chargesMax()));
+      const landedX=await page.evaluate(()=>__dbg.ball.x);
+      await move(pad.x-plate.dir*30);
+      await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
+      assert.deepEqual(await page.evaluate(()=>[__dbg.ball.onPlatform,__dbg.ball.x,__dbg.ball.vx]),
+        [plate.id,landedX,0], 'Dragging after landing must not move Tefa');
       await finger.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
       await finger.detach();
       await page.touchscreen.tap(pad.x,pad.y);

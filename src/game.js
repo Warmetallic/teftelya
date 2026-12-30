@@ -112,12 +112,18 @@ function awardFoodCoins(kind) {
   return base + bonus;
 }
 function coinsFor(kind) { return Math.round(FOOD_KINDS[kind].coins * tower.tp.coinMul * (isBerserk() ? 2 : 1)); }
-let tapHintShown = false; // подсказка «Жми на молнию!» (кнопка берсерка) — один раз за сессию
+let powerHintShown = false;
 function onPower(ev) { // события суперсилы: шкала полна, берсерк кончился
-  if (ev === 'ready') { tone(520, 880, 0.18, 'triangle', 0.16); if (!tapHintShown) { tapHintShown = true; popText(ball.x, ball.y - ball.r - 50, T('tapBolt'), '#ffe08a', true); } }
+  if (ev === 'ready') {
+    tone(520, 880, 0.18, 'triangle', 0.16);
+    if (!powerHintShown) {
+      powerHintShown = true;
+      popText(ball.x, ball.y - ball.r - 50, T(touchHints ? 'tapBolt' : 'pressShift'), '#ffe08a', true);
+    }
+  }
   else if (ev === 'berserkEnd') pulse(-80);
 }
-// суперсила по тапу на Тефу или клавише E (спека v2.1.1 §3.4): только при полной шкале и неисчерпанном лимите
+// Молния, Shift и E включают берсерк при полной шкале и неисчерпанном лимите.
 function tryActivatePower() {
   if (!ball.alive || state !== 'play' || !activatePower()) return false;
   camShake = 10; sfx.big(); popText(ball.x, ball.y - ball.r - 30, T('berserk'), '#ffe08a', true);
