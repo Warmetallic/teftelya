@@ -192,7 +192,7 @@ const finish = async (g, d) => { d.state = 'play'; d.run.foodEaten = Math.round(
   await shoot('retake_tr',480,854,replayScene('short'),{...retryProfile,lang:'tr-TR'});
   await shoot('exam_wardrobe',480,854,(g,d)=>{
     g.step();const tap=id=>{const b=d.buttons.find(row=>row.id===id);g.tap(b.x,b.y);g.step();};
-    tap('wardrobe');tap('skinNext');
+    tap('wardrobe');tap('wearItem_exam_10');
   },journalStore);
   await shoot('sauce_pickup',480,854,(g,d)=>{
     d.state='play'; const p=d.tower.pickups.find(it=>it.kind==='sauce');
@@ -220,6 +220,21 @@ const finish = async (g, d) => { d.state = 'play'; d.run.foodEaten = Math.round(
   };
   const collection={store:{teft_save:JSON.stringify({v:6,tower:6,worldSeed:42,earned:1150,spent:290,
     up:{meat:1,crust:2,nerve:1},skins:['sprout','bow','cherry','glasses'],skin:'bow',log:{5:{r:'S',t:91}}})}};
+  const outfitSet={head:'berryCrown',eyes:'starSpecs',mouth:'royalWhiskers',trail:'trailStars',landing:'landSugar'};
+  const deck={store:{teft_save:JSON.stringify({v:6,tower:16,worldSeed:42,earned:25300,spent:11820,
+    up:{meat:1,crust:2,nerve:1},skins:['sprout','bow','cherry','glasses','shades','mustache','beanie','pretzel','teacup','cowboy','pilot','dragon'],
+    outfit:outfitSet,skin:'berryCrown',bestFood:89,log:{5:{r:'S',t:71},10:{r:'S',t:105},15:{r:'S',t:144}}})}};
+  const motion=(...actions)=>(g,d)=>{fitting(...actions)(g,d);steps(g,29);};
+  await shoot('outfit_five',480,854,motion('wardrobe'),deck);
+  await shoot('outfit_small',390,548,motion('wardrobe','slot_eyes','wearItem_glasses'),deck);
+  await shoot('outfit_fx_slot',480,854,motion('wardrobe','slot_trail','wearItem_trailFrost'),deck);
+  await shoot('outfit_awards',480,854,motion('awards','award_berryCrown'),collection);
+  await shoot('outfit_start',390,548,motion('awards'),{});
+  await shoot('outfit_full',390,548,motion('awards','award_landSugar'),{...deck,lang:'tr-TR'});
+  await shoot('outfit_landing',390,548,motion('wardrobe','slot_landing'),{...collection,lang:'en-US'});
+  await shoot('outfit_title',390,548,g=>g.step(),collection);
+  await shoot('outfit_notice',480,854,(g,d)=>{d.state='play';d.finishTower();steps(g,45);});
+  await shoot('outfit_game',480,854,(g,d)=>{d.state='play';d.run.bannerT=0;d.jumpTo(155,d.ball.y-200);steps(g,11);},deck);
   const fullWallet={store:{teft_save:JSON.stringify({v:6,tower:16,worldSeed:42,earned:5320,skins:['sprout','bow'],log:{5:{r:'S',t:52},10:{r:'A',t:103},15:{r:'B',t:140}}})}};
   const special=fitting('shop','shopLooks','looksSpecial','offer_dragon');
   await shoot('shop_special',480,854,(g,d)=>{special(g,d);steps(g,32);},fullWallet);
@@ -230,7 +245,7 @@ const finish = async (g, d) => { d.state = 'play'; d.run.foodEaten = Math.round(
   await shoot('shop_collection',480,854,fitting('shop','shopLooks','looksSpecial','offer_beanie'),collection);
   await shoot('shop_compact',390,548,fitting('shop','shopLooks','offer_sprout'),{store:{teft_save:JSON.stringify({v:6,tower:2,worldSeed:42,earned:61})}});
   await shoot('shop_equipped',480,854,fitting('shop','shopLooks','offer_shades','buy','equipShop'),collection);
-  await shoot('shop_wardrobe',480,854,fitting('wardrobe','wearItem_3'),collection);
+  await shoot('shop_wardrobe',480,854,fitting('wardrobe','wearItem_cherry'),collection);
   await shoot('shop_upgrade_tr',390,548,fitting('shop','offer_nerve'),{...collection,lang:'tr-TR'});
   await shoot('shop_look_en',390,548,fitting('shop','shopLooks','looksSpecial','offer_teacup'),{...collection,lang:'en-US'});
   await shoot('upgrade_shop',480,854,(g,d)=>{

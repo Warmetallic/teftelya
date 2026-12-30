@@ -14,18 +14,88 @@ function _emptyUp() { const o = {}; for (const k of Object.keys(UP_MAX)) o[k] = 
 function coins() { return Math.max(0, save.earned - save.spent); }
 const _int = v => Math.max(0, Math.floor(+v || 0));
 const _rank = r => Math.max(0, RANK.indexOf(r));
+const _counter = value => Number.isSafeInteger(value) && value > 0 ? value : 0;
+const _hasOutfit = obj => !!obj?.outfit && typeof obj.outfit==='object' && !Array.isArray(obj.outfit);
+// Старая и новая сборки обе пишут v6. Сравнение после migrate не отличит
+// отсутствующие поля от намеренно сохранённых пустых значений.
+function currentSave(raw) {
+  return raw?.v === SAVE_VERSION && _hasOutfit(raw) && SLOTS.every(slot => Object.hasOwn(raw.outfit,slot))
+    && !!raw.slotRev && typeof raw.slotRev === 'object' && !Array.isArray(raw.slotRev)
+    && Array.isArray(raw.seenAwards) && Number.isSafeInteger(raw.bestFood) && raw.bestFood >= 0;
+}
+
+// skin остаётся для совместимости. При снятии последней выбранной вещи
+// показываем самую недавнюю из тех, что всё ещё надеты.
+function latestWorn(profile, preferred) {
+  let latest = 'none', rev = -1;
+  for (const slot of SLOTS) {
+    const id = profile.outfit[slot], changed = profile.slotRev[slot] || 0;
+    if (id !== 'none' && (changed > rev || (changed === rev && id === preferred))) {
+      latest = id;
+      rev = changed;
+    }
+  }
+  return latest;
+}
+function restoreOutfit(profile, raw) {
+  const legacy = !_hasOutfit(raw);
+  // В старой версии предмет мог храниться только в skin. Возвращаем его
+  // в коллекцию до проверки наград за покупки. В новой skin — лишь указатель.
+  if (legacy && SKIN_ORDER.indexOf(raw.skin)>0 && !profile.skins.includes(raw.skin))
+    profile.skins.push(raw.skin);
+  const awards = awardItems(profile);
+  if (Array.isArray(raw.seenAwards))
+    profile.seenAwards = awards.filter(id => raw.seenAwards.includes(id));
+  const owned = new Set([...profile.skins, ...awards]);
+  let rev = _counter(raw.equipRev);
+  for (const slot of SLOTS) {
+    const id = legacy ? raw.skin : raw.outfit[slot];
+    if (owned.has(id) && lookSlot(id) === slot) profile.outfit[slot] = id;
+    // В старой версии один выбор заменял наряд целиком, включая снятие.
+    const change = legacy ? rev : _counter(raw.slotRev?.[slot]);
+    if (change) profile.slotRev[slot] = change;
+    rev = Math.max(rev,change);
+  }
+  if (rev) profile.equipRev = rev;
+  profile.skin = latestWorn(profile,raw.skin);
+  return profile;
+}
+
+function mergeOutfits(o, a, b, modern) {
+  // Без ревизий сохраняем прежний приоритет одного образа. Смешивать два
+  // старых одиночных выбора (например шапку и очки) нельзя.
+  const priority = id => id && id !== 'none' ? Math.max(1,SKIN_ORDER.indexOf(id)) : 0;
+  const rev = Math.max(a.equipRev || 0, b.equipRev || 0);
+  const preferred = rev ? (a.equipRev === rev ? a : b) : (priority(a.skin) >= priority(b.skin) ? a : b);
+  if (rev) o.equipRev = rev;
+  // Старая вкладка при записи прогресса теряет слоты, но не меняет equipRev.
+  // Её единственная ревизия применима только к образу целиком. При равной
+  // ревизии сохраняем полный образ, включая исходные ревизии его слотов.
+  const whole = modern && rev ? (modern.equipRev === rev ? modern : preferred) : null;
+  for (const slot of SLOTS) {
+    const ra = a.slotRev[slot] || 0, rb = b.slotRev[slot] || 0;
+    const newest = whole || (ra || rb ? (ra >= rb ? a : b) : preferred);
+    o.outfit[slot] = newest.outfit[slot];
+    if (newest.slotRev[slot]) o.slotRev[slot] = newest.slotRev[slot];
+  }
+  o.skin = latestWorn(o,(whole || preferred).skin);
+  o.bestFood = Math.max(a.bestFood,b.bestFood);
+  const seen = new Set([...a.seenAwards,...b.seenAwards]);
+  o.seenAwards = AWARDS.map(award => award.id).filter(id => seen.has(id));
+}
 // Миграция остаётся чистой: зерно выбирается после чтения обеих копий сохранения.
 function migrate(obj) {
-  const o = { v: SAVE_VERSION, worldSeed: null, legacyThrough: 0, oldBiomesThrough: 0, earned: 0, spent: 0, spiceUnits: 0, up: _emptyUp(), skins: [], skin: 'none', tower: 1, log: {}, cp: 0 };
+  const o = { v: SAVE_VERSION, worldSeed: null, legacyThrough: 0, oldBiomesThrough: 0, earned: 0, spent: 0,
+    spiceUnits: 0, up: _emptyUp(), skins: [], skin: 'none', tower: 1, log: {}, cp: 0,
+    outfit: emptyOutfit(), slotRev: {}, seenAwards: [], bestFood: 0 };
   if (!obj || typeof obj !== 'object') return o;
   o.earned = obj.earned !== undefined || obj.spent !== undefined ? _int(obj.earned) : _int(obj.coins);
-  o.skin = SKIN_ORDER.includes(obj.skin) ? obj.skin : 'none';
-  if (_int(obj.v) < 4) return o;
+  if (_int(obj.v) < 4) return restoreOutfit(o,{skin:obj.skin});
   o.spent = Math.min(o.earned, _int(obj.spent));
   if (Number.isSafeInteger(obj.spiceUnits)) o.spiceUnits = Math.max(0, obj.spiceUnits);
   const up = obj.up && typeof obj.up === 'object' ? obj.up : {};
   for (const k of Object.keys(UP_MAX)) o.up[k] = UP_MAX[k] === null ? _int(up[k]) : Math.min(UP_MAX[k], _int(up[k]));
-  o.skins = Array.isArray(obj.skins) ? obj.skins.filter(s => SKIN_ORDER.includes(s) && s !== 'none') : [];
+  o.skins = Array.isArray(obj.skins) ? [...new Set(obj.skins.filter(s => SKIN_ORDER.includes(s) && s !== 'none'))] : [];
   o.tower = Math.max(1, _int(obj.tower));
   o.oldBiomesThrough = _int(obj.v) < 6 ? o.tower : Math.min(o.tower, _int(obj.oldBiomesThrough));
   if (_int(obj.v) === 4) o.legacyThrough = o.tower;
@@ -40,29 +110,21 @@ function migrate(obj) {
   for (const k of Object.keys(o.log)) {
     if (Number(k)%5===0 && o.log[k].r==='S') o.skins.push(examSkin(Number(k)));
   }
-  if (examNumber(obj.skin) && o.skins.includes(obj.skin)) o.skin=obj.skin;
-  if (_int(obj.equipRev)>0) o.equipRev=_int(obj.equipRev);
+  o.bestFood = _counter(obj.bestFood);
   o.cp = _int(obj.cp);
-  return o;
+  return restoreOutfit(o,obj);
 }
 const save = migrate(null);
-function mergeSaves(a, b) {
+function mergeSaves(cloudRaw, localRaw) {
+  const a = migrate(cloudRaw), b = migrate(localRaw);
+  const modern = _hasOutfit(cloudRaw) === _hasOutfit(localRaw) ? null : _hasOutfit(cloudRaw) ? a : b;
   const o = migrate(null);
   o.earned = Math.max(a.earned || 0, b.earned || 0);
   o.spent = Math.max(a.spent || 0, b.spent || 0);
   o.spiceUnits = Math.max(a.spiceUnits || 0, b.spiceUnits || 0);
   for (const k of Object.keys(UP_MAX)) o.up[k] = Math.max((a.up && a.up[k]) || 0, (b.up && b.up[k]) || 0);
   o.skins = [...new Set([...(a.skins || []), ...(b.skins || [])])];
-  o.skin = SKIN_ORDER[Math.max(Math.max(0, SKIN_ORDER.indexOf(a.skin)), Math.max(0, SKIN_ORDER.indexOf(b.skin)))];
-  const rev = Math.max(a.equipRev || 0, b.equipRev || 0);
-  if (rev) {
-    o.equipRev=rev;
-    o.skin=(a.equipRev===rev ? a : b).skin;
-  }
-  // В старых профилях надетая вещь могла храниться только в skin.
-  for (const id of [a.skin, b.skin]) {
-    if (id !== o.skin && SKIN_ORDER.indexOf(id) > 0 && !o.skins.includes(id)) o.skins.push(id);
-  }
+  mergeOutfits(o,a,b,modern);
   for (const src of [a.log || {}, b.log || {}]) for (const k of Object.keys(src)) {
     const e = src[k], cur = o.log[k];
     if (!cur || _rank(e.r) > _rank(cur.r) || (_rank(e.r) === _rank(cur.r) && e.t < cur.t)) o.log[k] = { r: e.r, t: e.t };
@@ -111,9 +173,9 @@ async function saveToCloud(snap, initialCloud) {
       // Другое устройство могло пройти башню, пока эта вкладка была открыта.
       const remote = known !== undefined ? known : await YG.getData();
       if (remote === undefined) { cloudStatus = 'local'; continue; }
-      const merged = mergeSaves(migrate(remote), next);
+      const merged = mergeSaves(remote, next);
       const json = JSON.stringify(merged);
-      if ((remote?.v !== SAVE_VERSION || !sameSave(remote, merged)) && !await YG.setData(merged)) {
+      if ((!currentSave(remote) || !sameSave(remote, merged)) && !await YG.setData(merged)) {
         cloudStatus = 'local';
         continue;
       }
@@ -130,13 +192,12 @@ async function loadSave() {
     cloudRaw = await YG.getData();
   }
   const localRaw = _readLocal();
-  const cloud = migrate(cloudRaw), local = migrate(localRaw);
-  const merged = mergeSaves(cloud, local);
+  const merged = mergeSaves(cloudRaw, localRaw);
   if (merged.worldSeed === null) merged.worldSeed = crypto.getRandomValues(new Uint32Array(1))[0];
   Object.assign(save, merged);
-  if (!localRaw || localRaw.v !== SAVE_VERSION || !sameSave(local, merged)) _writeLocal(merged);
+  if (!currentSave(localRaw) || !sameSave(localRaw, merged)) _writeLocal(merged);
   cloudStatus = cloudRaw === undefined ? 'local' : 'saved';
-  confirmedCloud = cloudRaw?.v === SAVE_VERSION ? JSON.stringify(cloud) : '';
+  confirmedCloud = currentSave(cloudRaw) ? JSON.stringify(migrate(cloudRaw)) : '';
   if (cloudRaw !== undefined) saveToCloud(merged, cloudRaw);
   return save;
 }

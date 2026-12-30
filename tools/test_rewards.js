@@ -66,13 +66,13 @@ async function cosmeticsShelf(lang) {
   assert.equal(saved.spent,Object.values(prices).reduce((sum,n)=>sum+n,0));
   assert.equal(saved.spent,16620);
   const balance=d.coins();
-  tap('wardrobe');tap('skinNext');tap('wearItem_9');
+  tap('wardrobe');tap('skinNext');tap('wearItem_teacup');
   assert.equal(d.save.skin,'none','page changes only preview the outfit');
   tap('wear');assert.equal(d.save.skin,'teacup');
-  tap('skinPrev');tap('wearItem_0');tap('wear');
+  tap('skinPrev');tap('clearOutfit');
   assert.equal(d.save.skin,'none');assert.equal(d.coins(),balance);
   tap('backShop');assert.equal(d.state,'shop');tap('backTitle');
-  tap('wardrobe');tap('skinNext');tap('wearItem_8');tap('wear');
+  tap('wardrobe');tap('wearItem_pretzel');tap('wear');
   assert.equal(d.save.skin,'pretzel');tap('backTitle');
   assert.equal(d.state,'title');assert.equal(d.tefaStrength(),strength);
   const reopened=makeEnv(ctx);
@@ -160,7 +160,7 @@ async function finishShopAndReward() {
   const wallet=d.coins();d.finishTower();assert.equal(wallet,d.coins());
   d.doubleCoins();const doubled=d.coins();d.doubleCoins();assert.equal(d.coins(),doubled);
   tap('home');assert.equal(d.state,'title');assert.equal(d.tower.tp.N,6);
-  tap('wardrobe');tap('skinPrev');tap('wear');assert.equal(d.save.skin,'none');tap('backTitle');
+  tap('wardrobe');tap('removeItem');assert.equal(d.save.skin,'none');tap('backTitle');
   tap('shop');tap('buy');assert.equal(d.save.up.meat,1);assert.equal(d.ball.mass,5);
   tap('offer_charge');tap('buy');assert.equal(d.save.up.charge,1);assert.equal(d.ball.charges,4);assert.ok(!button('buy'));
   assert.equal(d.tefaStrength(),5);

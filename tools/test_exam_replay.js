@@ -82,7 +82,8 @@ async function journal() {
   click('restart'); freshAttempt();
   const required=Math.ceil(d.run.foodTotal*.8);
   finish(required-1,31);
-  assert.deepEqual(ids().sort(),['exitExam','restart']);
+  assert.deepEqual(d.run.awards,['landSugar']);
+  assert.deepEqual(ids().sort(),['awards','exitExam','restart']);
   assert.equal(d.run.bonus,0); assert.equal(d.run.runCoins,0);
   assert.equal(d.save.log[5].r,'A'); assert.ok(!d.save.skins.includes('exam_5'));
   unchanged();
@@ -92,6 +93,7 @@ async function journal() {
   click('restart'); freshAttempt();
   finish(required,40);
   assert.equal(d.run.rating.letter,'S'); assert.equal(d.run.bonus,0);
+  assert.deepEqual(d.run.awards,[],'the existing S on tower 10 already unlocked the trail');
   assert.deepEqual(ids().sort(),['exitExam','wearReward']);
   d.finishTower(); d.doubleCoins();
   assert.equal(d.save.skins.filter(x=>x==='exam_5').length,1); unchanged();

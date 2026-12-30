@@ -26,7 +26,7 @@ function button(id, x, y, w, h, label, sub, ad, style, fontSize=24) {
   return b;
 }
 const JOURNAL_TOP=636, JOURNAL_ROWS=3;
-let journalRows=[], journalOffset=0, wardrobeIndex=0;
+let journalRows=[], journalOffset=0;
 const EXAMS_PER_PAGE = 4;
 let missedExams=[], examPage=0;
 function refreshJournal() {
@@ -110,75 +110,22 @@ function examsScreen() {
 function exitExamLabel() {
   return T(examOrigin?.screen==='shop' ? 'shop' : examOrigin?.screen==='finish' ? 'replay.result' : 'pauseMenu');
 }
-function ownedLooks() { return [...new Set(['none',...save.skins,save.skin])]; }
-const LOOKS_PER_PAGE=6;
-let wardrobeFromShop=false;
-function openWardrobe() {
-  wardrobeFromShop=state==='shop';
-  if(!wardrobeFromShop)fittingPose=0;
-  wardrobeIndex=Math.max(0,ownedLooks().indexOf(save.skin));
-  state='wardrobe';
-}
-function moveWardrobe(direction) {
-  const count=ownedLooks().length;
-  const step=count>LOOKS_PER_PAGE?LOOKS_PER_PAGE:1;
-  wardrobeIndex=clamp(wardrobeIndex+step*direction,0,count-1);
-}
-function wardrobeScreen() {
-  const layout=shopLayout(), {left,width,cell}=layout;
-  ctx.save();
-  shopHeader(layout,true);
-  const looks=ownedLooks(), id=looks[wardrobeIndex], equipped=id===save.skin;
-  const page=Math.floor(wardrobeIndex/LOOKS_PER_PAGE), pages=Math.ceil(looks.length/LOOKS_PER_PAGE);
-  const prev=pages>1 ? page>0 : wardrobeIndex>0;
-  const next=pages>1 ? page+1<pages : wardrobeIndex+1<looks.length;
-  if(prev) button('skinPrev',left+34,114,68,55,'‹','',false,'dim',32);
-  if(next) button('skinNext',left+width-34,114,68,55,'›','',false,'dim',32);
-  const location=pages>1?(page+1)+' / '+pages:(wardrobeIndex+1)+' / '+looks.length;
-  shopText(T('collection')+'   '+location,W/2,121,width-160,21,'#ffeac7');
-  const source=examNumber(id)? T('exam.title',examNumber(id))+' · S' : T('looksOnly');
-  const action=equipped?null:'wear';
-  const label=equipped?'✓ '+T('equipped'):T(id==='none'?'takeOff':'equip');
-  shopPanel(layout,id,skinName(id),source,action,label);
-  shopRowTitle(layout,T('ownedLook'),T('shelf.rewards')+'   S × '+looks.filter(examNumber).length);
-  const start=page*LOOKS_PER_PAGE;
-  looks.slice(start,start+LOOKS_PER_PAGE).forEach((item,i)=>{
-    const exam=examNumber(item);
-    const name=skinName(item), sub=exam?T('tower')+' '+exam+' · S':name;
-    const {x,y}=shopItem(layout,i,'wearItem_'+(start+i),name,sub,item===id);
-    if(item==='none')drawTefa(ctx,x,y-13,22,{hp:{cur:4,max:4},t:tGame});
-    else drawSkin(item,x,y-6,1.16);
-    shopText(sub,x,y+32,cell-12,16,'#4e372a',750);
-    if(item===save.skin){
-      biomeEllipse(x+cell/2-18,y-28,12,12,'#2c7260');
-      shopText('✓',x+cell/2-18,y-22,19,16,'#fff9e8',900);
-    }
-  });
-  drawWardrobePoses(layout,id);
-  button(wardrobeFromShop?'backShop':'backTitle',W/2,805,213,55,T('back'),'',false,'neutral',22);
-  ctx.restore();
-}
-
 // Render the selected outfit at play size, including a changing silhouette.
 // These poses are cosmetic and never run gameplay or consume power.
 function drawWardrobePoses({left,width},id) {
-  shopBox(left,615,width,144,18,'#49362c');
-  const t=performance.now()/1000;
-  const lift=15*fittingSample(0,t).lift;
-  const poses=[
-    ['look.jump',26,686-lift,{sx:.94,sy:1.06,tilt:.14}],
-    ['berserk',32,681,{berserk:true}],
-    ['look.last',26,686,{hp:{cur:1,max:4}}],
-  ];
+  shopBox(left,661,width,113,18,'#49362c');
+  const t=performance.now()/1000, outfit=previewOutfit(id);
   ctx.save();ctx.clip();
-  poses.forEach(([label,r,y,pose],i)=>{
-    const x=left+width*(i+.5)/3;
-    buttons.push({id:'pose_'+i,x,y:687,w:width/3-4,h:140,label:T(label)});
-    if(i===fittingPose)shopBox(x-width/6+4,619,width/3-8,136,14,'#2a6054');
-    biomeEllipse(x,713,31,5,'#352219');
-    drawTefa(ctx,x,y,r,{t,...pose});
-    drawPosedSkin(id,x,y,r,pose);
-    shopText(T(label),x,743,width/3-14,16,'#ffeac7');
+  FIT_POSES.forEach((label,i)=>{
+    const x=left+width*(i+.5)/3, r=[22,25,20][i], feet=738;
+    const {pose,lift}=fittingSample(i,t);
+    const y=feet-r-lift*10;
+    buttons.push({id:'pose_'+i,x,y:717,w:width/3-4,h:109,label:T(label)});
+    if(i===fittingPose)shopBox(x-width/6+4,665,width/3-8,105,14,'#2a6054');
+    biomeEllipse(x,feet,27,4,'#352219');
+    drawTefa(ctx,x,y,r,pose);
+    drawOutfit(outfit,x,y,r,pose);
+    shopText(T(label),x,760,width/3-14,16,'#ffeac7');
   });
   ctx.restore();
 }
@@ -220,9 +167,9 @@ function titleScreen() {
   examTicket(examN,551,tower.tp.exam ? T('exam.goal',fmtTime(tower.tp.par)) : T('exam.rule'),
     tower.tp.exam ? T('exam.prize',skinName(examSkin(examN))) : undefined);
   drawJournal();
-  const hasLooks=save.skins.length || save.skin!=='none';
-  button('shop',hasLooks?143:W/2,806,184,43,T('shop'),'',false,'neutral',19);
-  if (hasLooks) button('wardrobe',337,806,184,43,T('wardrobe'),'',false,'neutral',19);
+  button('shop',143,806,184,48,T('shop'),'',false,'neutral',19);
+  button('wardrobe',337,806,184,48,T('wardrobe'),'',false,'neutral',19);
+  awardButton();
   button('sound',83,41,134,37,T(soundEnabled?'soundOn':'soundOff'),'',false,'dim',15);
   button('language',W-62,41,100,37,({ru:'Русский',en:'English',tr:'Türkçe'})[LANG],'',false,'dim',15);
   if (!biomePreview()) {
@@ -259,9 +206,10 @@ function finishScreen(active) {
   clearButtons(); dim(0.78);
   const N = tower.tp.N, rt = run.rating, tp = tower.tp;
   ctx.textAlign = 'center'; ctx.fillStyle = '#fff';
+  ctx.save();awardNotice(active);ctx.restore();
   const recovered=tp.exam && rt.letter!=='S' && save.skins.includes(examSkin(N));
   ctx.font = '900 40px system-ui, sans-serif';
-  ctx.fillText(T(recovered?'replay.first':run.replay?'exam.title':'towerDone',N),W/2,H*.11,W-36);
+  ctx.fillText(T(recovered?'replay.first':run.replay?'exam.title':'towerDone',N),W/2,104,W-36);
   const pop = Math.min(1, tGame * 3); ctx.save(); ctx.translate(W / 2, H * 0.24); ctx.scale(0.5 + pop * 0.5, 0.5 + pop * 0.5); // буква появляется с ударом
   ctx.fillStyle = RANK_COLOR[rt.letter]; ctx.font = '900 120px system-ui, sans-serif'; ctx.fillText(rt.letter, 0, 42); ctx.restore();
   if (run.usedContinue) {
@@ -282,7 +230,7 @@ function finishScreen(active) {
     examTicket(N,443,won?T('exam.won'):T('exam.missed'),skinName(skin));
     if (active) {
       if (!won) button('restart',W/2,584,290,58,T('replay.again'),'',false);
-      else if (save.skin!==skin) button('wearReward',W/2,584,290,58,T('equip'),'',false);
+      else if (!isWorn(skin)) button('wearReward',W/2,584,290,58,T('equip'),'',false);
       else { ctx.fillStyle='#b5e3a9';ctx.font='bold 22px system-ui';ctx.fillText('✓ '+T('equipped'),W/2,591); }
       button('exitExam',W/2,666,246,52,exitExamLabel(),'',false,'neutral',21);
     }
@@ -329,8 +277,8 @@ function finishScreen(active) {
     const won=rt.letter==='S' || recovered, skin=examSkin(N);
     examTicket(N,ticketY,T(recovered?'replay.prize':won?'exam.won':'exam.missed'),skinName(skin),110);
     if (!won && active && canRetakeExam(N)) button('exams',369,ticketY+32,105,43,T('replay.open'),'',false,undefined,16);
-    if (won && active && save.skin!==skin) button('wearReward',373,ticketY+32,95,39,T('equip'),'',false,undefined,17);
-    if (won && save.skin===skin) {
+    if (won && active && !isWorn(skin)) button('wearReward',373,ticketY+32,95,39,T('equip'),'',false,undefined,17);
+    if (won && isWorn(skin)) {
       ctx.fillStyle='#48603e';ctx.textAlign='center';ctx.font='bold 14px system-ui';ctx.fillText('✓ '+T('equipped'),376,ticketY+37,87);
     }
     if (!won) {

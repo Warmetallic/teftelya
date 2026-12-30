@@ -300,6 +300,11 @@ function drawPosedSkin(id,x,y,r,pose) {
   ctx.save();ctx.globalAlpha=pose.alpha??1;ctx.translate(x,y+r);ctx.rotate(pose.tilt||0);
   ctx.scale(pose.sx??1,pose.sy??1);drawWornSkin(id,0,-r,r);ctx.restore();
 }
+function drawOutfit(outfit,x,y,r,pose) {
+  drawPosedSkin(outfit.head,x,y,r,pose);
+  drawPosedSkin(outfit.eyes,x,y,r,pose);
+  drawPosedSkin(outfit.mouth,x,y,r,pose);
+}
 function drawTefaBall() {
   const bz = isBerserk(), r = ball.r * (bz ? 1.6 : 1);
   const x = ball.x, y = ball.y - camY + ball.r - r; // берсерк крупнее от нижней точки: низ Тефы остаётся на платформе
@@ -313,9 +318,9 @@ function drawTefaBall() {
     heal: ball.healT > 0 ? 1 - ball.healT / HEAL_T : 0,
     bake: radiusFor(ball.mass) * (bz ? 1.6 : 1) }; // кэш тела печётся под целевой радиус массы, пока ball.r его догоняет
   drawTefa(ctx, x, y, r, pose);
-  drawPosedSkin(save.skin,x,y,r,pose);
+  drawOutfit(save.outfit,x,y,r,pose);
   // The hat stretches with Tefa on takeoff. Keep the charge dots above it.
-  const clearance = save.skin === 'none' ? 14 : 27 + Math.max(0, -ball.sq) * r * 2.55;
+  const clearance = wornLook('head') === 'none' ? 14 : 27 + Math.max(0, -ball.sq) * r * 2.55;
   const cm = chargesMax(), top = y - r * 1.16 - clearance - (bz ? r * 0.95 : 0);
   for (let i = 0; i < cm; i++) { ctx.fillStyle = i < ball.charges ? (run.parsleyTime > 0 && i === cm-1 ? '#b5ee98' : '#f6c343') : 'rgba(255,255,255,0.2)'; ctx.beginPath(); ctx.arc(x - (cm - 1) * 7 + i * 14, top, 4, 0, 7); ctx.fill(); }
 }
@@ -498,6 +503,7 @@ function drawWorld() { // всё внутри поля; вызывающий с�
   for (const p of tower.pickups) drawPickup(p);
   for (const f of flies) drawFly(f);
   drawPours(); ctx.restore();
+  if (state==='play')drawOutfitFx();
   if (ball.alive || state === 'title' || state === 'finish') drawTefaBall();
   if (ball.alive && ball.tape) {
     ctx.save(); ctx.font = 'bold 17px system-ui'; ctx.textAlign = 'center'; ctx.lineJoin = 'round';

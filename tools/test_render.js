@@ -87,7 +87,7 @@ const ctx = new Proxy({}, { get: (t, k) => k === 'fillText' ? s => texts.push(St
   assert.deepStrictEqual([lv(6, 6), lv(5, 6), lv(4, 6), lv(3, 6), lv(2, 6), lv(1, 6)], [0, 1, 1, 2, 2, 3]);
   // Тефа рисуется без светлого ободка: ни одного stroke-эллипса вокруг неё в drawWorld нет (проверяется глазами на снимках)
   // титул: башня, тема, кнопка «Играть»; с чекпоинтом — строка чекпоинта
-  texts.length = 0; d.state = 'title'; d.titleScreen(); assert.ok(texts.includes('Башня 1') && texts.includes('Кухня')); assert.deepStrictEqual(d.buttons.map(b => b.id), ['play','shop','sound','language']);
+  texts.length = 0; d.state = 'title'; d.titleScreen(); assert.ok(texts.includes('Башня 1') && texts.includes('Кухня')); assert.deepStrictEqual(d.buttons.map(b => b.id), ['play','shop','wardrobe','awards','sound','language']);
   d.save.cp = 1; texts.length = 0; d.titleScreen(); assert.ok(texts.includes('Чекпоинт 1')); d.save.cp = 0;
   // темы (спека v2.2a §5): фон каждой темы рисуется, на титуле её название; при старте башни плашка «Башня N · Тема» на 1.5 с
   for (const n of [1,2,3,4,5,6,21,24,27,29]) { d.startTower(n); d.state = 'title'; d.drawBg(); d.drawWorld(); d.drawBand(); texts.length = 0; d.titleScreen(); assert.ok(texts.includes(d.T('theme.' + d.themeFor(n).id)+(n===5?' · '+d.T('exam'):'')), 'на титуле тема башни ' + n); }
@@ -138,10 +138,11 @@ const ctx = new Proxy({}, { get: (t, k) => k === 'fillText' ? s => texts.push(St
   const b = d.buttons[0]; assert.strictEqual(d.hitButton(b.x, b.y).id, 'cp'); assert.strictEqual(d.hitButton(b.x + b.w, b.y), null);
   // финиш: буква, галочки, награда, кнопки; после удвоения кнопки ×2 нет
   d.save.earned = d.save.spent;
+  Object.assign(d.save,{tower:1,log:{},seenAwards:[]});
   d.startTower(1); d.state = 'play'; d.run.foodEaten = d.run.foodTotal; d.setRunCoins(3); d.finishTower(); texts.length = 0; d.finishScreen(true);
   assert.ok(texts.includes('Башня 1 пройдена!') && texts.includes('S') && texts.some(t => t.startsWith('✓ Без смертей')) && texts.some(t => t.includes('Награда +40')));
-  assert.deepStrictEqual(d.buttons.map(b => b.id), ['double', 'next','home']);
-  d.doubleCoins(); texts.length = 0; d.finishScreen(true); assert.deepStrictEqual(d.buttons.map(b => b.id), ['next','shop','home']); assert.ok(texts.some(t => t.includes('×2')));
+  assert.deepStrictEqual(d.buttons.map(b => b.id), ['awards','double', 'next','home']);
+  d.doubleCoins(); texts.length = 0; d.finishScreen(true); assert.deepStrictEqual(d.buttons.map(b => b.id), ['awards','next','shop','home']); assert.ok(texts.some(t => t.includes('×2')));
   d.startTower(1); d.state = 'play'; d.run.deaths = 1; d.run.foodEaten = d.run.foodTotal; d.finishTower(); texts.length = 0; d.finishScreen(true); assert.ok(texts.includes('A') && texts.some(t => t.startsWith('✗ Без смертей')));
   d.startTower(5); d.state='play'; d.run.time=64; d.run.foodEaten=2; d.run.deaths=1;
   for(const lang of ['ru','en','tr']) {

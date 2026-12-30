@@ -12,7 +12,7 @@ async function serveBuild() {
   const server = http.createServer(async (req,res)=>{
     const file = new URL(req.url,'http://localhost').pathname;
     if (file==='/sdk.js') { res.writeHead(200,{'Content-Type':'text/javascript'});res.end();return; }
-    if (file!=='/' && file!=='/shop-preview.html' && file!=='/exam-preview.html' && !/^\/assets\/[\w./-]+$/.test(file)) {res.writeHead(404).end();return;}
+    if (file!=='/' && file!=='/shop-preview.html' && file!=='/outfit-preview.html' && file!=='/exam-preview.html' && !/^\/assets\/[\w./-]+$/.test(file)) {res.writeHead(404).end();return;}
     const target = path.resolve(dist,'.'+(file==='/'?'/index.html':file));
     if (!target.startsWith(dist+path.sep)) {res.writeHead(404).end();return;}
     try {
@@ -270,7 +270,10 @@ async function testPhone(name,url,bot,language) {
         await tapButton('wardrobe');
         await page.waitForFunction(()=>__dbg.state==='wardrobe' && __dbg.save.skin==='sprout');
         if(language==='ru')await screenshot('wardrobe');
-        await tapButton('backShop');await tapButton('offer_glasses');await tapButton('equipShop');
+        await tapButton('backShop');await tapButton('offer_glasses');
+        await tapButton('unequipShop');
+        assert.equal(await page.evaluate(()=>__dbg.save.outfit.head),'sprout');
+        await tapButton('offer_glasses');await tapButton('equipShop');
         assert.equal(await wallet(),beforePurchase-270);
         await tapButton('backFinish');
       }
@@ -293,6 +296,8 @@ async function testPhone(name,url,bot,language) {
     if (name==='iphone') {
       assert.equal(await page.evaluate(()=>__dbg.save.skin),'glasses');
       assert.ok(await page.evaluate(()=>__dbg.save.skins.includes('sprout')));
+      assert.equal(await page.evaluate(()=>__dbg.save.outfit.head),'sprout');
+      assert.equal(await page.evaluate(()=>__dbg.save.outfit.eyes),'glasses');
     }
     if (language==='ru') {
       // The local example has its own missed exam, isolated from this campaign.
@@ -311,6 +316,26 @@ async function testPhone(name,url,bot,language) {
       await page.waitForFunction(()=>window.__dbg?.state==='shop');
       assert.equal(await wallet(),16620);
       assert.equal(await page.evaluate(()=>__dbg.save.skin),'none');
+      assert.equal(await page.evaluate(()=>localStorage.getItem('teft_save')),saved);
+      assert.deepEqual(cloud,cloudBefore);
+      await page.goto(url+'/outfit-preview.html');
+      await page.waitForFunction(()=>window.__dbg?.state==='wardrobe' && __dbg.buttons.some(b=>b.id==='slot_head'));
+      assert.equal(await page.evaluate(()=>__dbg.awardItems(__dbg.save).length),9);
+      await tapButton('slot_eyes');await tapButton('removeItem');
+      assert.equal(await page.evaluate(()=>__dbg.save.outfit.eyes),'none');
+      assert.equal(await page.evaluate(()=>__dbg.save.outfit.head),'berryCrown');
+      await tapButton('wearItem_glasses');await tapButton('wear');
+      await tapButton('slot_trail');await tapButton('wearItem_trailFrost');await tapButton('wear');
+      await screenshot('five_slots');
+      await tapButton('awardTab');await tapButton('award_landLeaf');await tapButton('wear');
+      await screenshot('achievements');
+      assert.deepEqual(await page.evaluate(()=>__dbg.save.outfit),{
+        head:'berryCrown',eyes:'glasses',mouth:'royalWhiskers',trail:'trailFrost',landing:'landLeaf'
+      });
+      await tapButton('outfitTab');await tapButton('clearOutfit');
+      assert.ok(await page.evaluate(()=>Object.values(__dbg.save.outfit).every(id=>id==='none')));
+      await tapButton('backTitle');await tapButton('play');
+      await page.waitForFunction(()=>__dbg.state==='play');
       assert.equal(await page.evaluate(()=>localStorage.getItem('teft_save')),saved);
       assert.deepEqual(cloud,cloudBefore);
       await page.goto(url+'/exam-preview.html');

@@ -16,13 +16,6 @@ function skinStyle(id) {
   return n ? EXAM_STYLES[(n/5-1)%EXAM_STYLES.length] : id;
 }
 function skinName(id) { return T('skin.'+skinStyle(id)); }
-function equipSkin(id) {
-  if (id!== 'none' && !save.skins.includes(id) && id!==save.skin) return;
-  if (id===save.skin) return;
-  if (save.skin!=='none' && !save.skins.includes(save.skin)) save.skins.push(save.skin);
-  save.skin=id; save.equipRev=(save.equipRev||0)+1; persist();
-}
-
 // The same silhouette is used above Tefa, on the exam ticket and in the wardrobe.
 function drawSkin(id,x,y,size) {
   if (!id || id==='none') return;
@@ -84,6 +77,12 @@ function drawSkin(id,x,y,size) {
     drawPilotHelmet();
   } else if(style==='dragon') {
     drawDragonHood();
+  } else if(style==='starSpecs') {
+    drawStarSpecs();
+  } else if(style==='royalWhiskers') {
+    drawRoyalWhiskers();
+  } else if(style==='berryCrown') {
+    drawBerryCrown();
   } else {
     ctx.beginPath();ctx.moveTo(-23,5);ctx.quadraticCurveTo(-14,-28,5,-17);ctx.lineTo(21,0);ctx.lineTo(28,-5);
     ctx.lineTo(26,11);ctx.lineTo(16,5);ctx.quadraticCurveTo(-4,-3,-23,8);ctx.closePath();trapFinish(thread,edge,2);
@@ -407,10 +406,97 @@ function drawDragonHood() {
   biomeEllipse(-6,-17,4,1.3,'#ecffad',-.28);
 }
 
+// Outward-facing points leave room for the bridge and for whiskers below.
+function drawStarSpecs() {
+  const edge='#652747';
+  ctx.lineCap='round';
+  for(const [color,w] of [[edge,4.7],['#ffcd49',2]]) {
+    trapLine([[-30,-6],[-24,-2.5]],color,w);
+    trapLine([[30,-6],[24,-2.5]],color,w);
+    ctx.beginPath();ctx.moveTo(-2,-2);ctx.quadraticCurveTo(0,-4,2,-2);
+    ctx.strokeStyle=color;ctx.lineWidth=w;ctx.stroke();
+  }
+  for(const side of [-1,1]) {
+    ctx.save();ctx.scale(side,1);ctx.translate(13,0);
+    // The lenses really are open: never paint over an eye, blink or pupil.
+    ctx.beginPath();ctx.moveTo(1,-15);ctx.lineTo(6,-8.4);
+    ctx.lineTo(15.7,-6.5);ctx.lineTo(10.3,1.4);
+    ctx.lineTo(11.5,11.3);ctx.lineTo(1,9.7);
+    ctx.lineTo(-7.3,11.2);ctx.lineTo(-9.8,3.8);
+    ctx.lineTo(-11.6,-5);ctx.lineTo(-6,-8.8);ctx.closePath();
+    ctx.moveTo(8.85,0);ctx.arc(0,0,8.85,0,Math.PI*2,true);
+    trapFinish(trapGradient(-15,11,['#fff497','#ffc831','#ff8b38']),edge,1.5);
+    trapLine([[-3,-9.6],[1.8,-13.1],[4,-9.7]],'#fff9cd',1.8);
+    biomeEllipse(9.7,-5.5,1.8,1.8,'#e44764');
+    trapLine([[8.8,5.1],[10,8.2],[6.7,7.8]],'#ffe474',1.25);
+    ctx.restore();
+  }
+}
+
+function drawRoyalWhiskers() {
+  ctx.lineCap='round';
+  for(const side of [-1,1]) {
+    ctx.save();ctx.scale(side,1);
+    ctx.beginPath();ctx.moveTo(-.5,-1);
+    ctx.bezierCurveTo(5,-9,16,6.6,24,-.3);
+    ctx.bezierCurveTo(27,-3,24,-7,22,-4);
+    ctx.quadraticCurveTo(21,-2.5,23,-2.4);
+    ctx.bezierCurveTo(18,.3,17,-8,24,-8.7);
+    ctx.bezierCurveTo(32,-9.6,34,2,26,6);
+    ctx.bezierCurveTo(16,11,9,1,1,2.4);
+    ctx.quadraticCurveTo(-1,2.6,-.5,-1);ctx.closePath();
+    trapFinish(trapGradient(-8,7,['#644674','#32223f','#181022']),'#ffd591',1.4);
+    ctx.beginPath();ctx.moveTo(4,-2);ctx.quadraticCurveTo(9,-1.7,15,2);
+    ctx.strokeStyle='#a280a3';ctx.lineWidth=1.6;ctx.stroke();
+    trapLine([[23,-6.8],[26,-7],[28,-5]],'#d59bb1',1.65);
+    ctx.restore();
+  }
+}
+
+function drawBerryCrown() {
+  const edge='#633020';
+  ctx.lineCap='round';
+  ctx.beginPath();ctx.moveTo(-22,5);ctx.lineTo(-27,-15);
+  ctx.lineTo(-10,-8);ctx.lineTo(0,-24);ctx.lineTo(10,-8);
+  ctx.lineTo(27,-15);ctx.lineTo(22,5);ctx.closePath();
+  trapFinish(trapGradient(-23,4,['#fff1a0','#eca32a','#b45124']),edge,2);
+  for(const side of [-1,1]) {
+    ctx.save();ctx.scale(side,1);
+    ctx.beginPath();ctx.moveTo(5,-5);ctx.quadraticCurveTo(5,-23,18,-25);
+    ctx.quadraticCurveTo(21,-10,5,-5);ctx.closePath();
+    trapFinish(trapGradient(-25,-5,['#c7e866','#5ba448','#31805a']),'#234c34',1.7);
+    trapLine([[9,-10],[15,-20]],'#d8f182',1.4);
+    ctx.beginPath();ctx.moveTo(15,-2);ctx.quadraticCurveTo(17,-15,31,-12);
+    ctx.quadraticCurveTo(29,-2,15,-2);ctx.closePath();trapFinish('#82bd4c','#234c34',1.6);
+    biomeEllipse(15,-6,6.5,6.6,trapGradient(-13,1,['#ae88ec','#7048a2','#422758']));
+    ctx.strokeStyle='#3e2148';ctx.lineWidth=1.6;ctx.stroke();
+    biomeEllipse(13,-9,2.1,1.35,'#f2e7fe',-.4);
+    ctx.restore();
+  }
+  // A strawberry takes the place of the central jewel.
+  ctx.beginPath();ctx.moveTo(0,1);ctx.bezierCurveTo(-18,-11,-10,-24,0,-20);
+  ctx.bezierCurveTo(10,-24,18,-11,0,1);ctx.closePath();
+  trapFinish(trapGradient(-21,1,['#ff8b74','#f42b50','#a30f37']),'#751737',2);
+  for(const [x,y] of [[-5,-11],[0,-13],[5,-11],[-2,-6],[2,-6]])
+    biomeEllipse(x,y,.9,1.4,'#ffe29a');
+  ctx.beginPath();ctx.moveTo(-9,-23);ctx.lineTo(-3,-23);ctx.lineTo(0,-29);
+  ctx.lineTo(3,-23);ctx.lineTo(9,-23);ctx.lineTo(5,-17);
+  ctx.lineTo(0,-19);ctx.lineTo(-5,-17);ctx.closePath();trapFinish('#92ca47','#245330',1.6);
+  rrect(-23,-1,46,9,4);trapFinish(trapGradient(-1,8,['#fff3a1','#f5bd32','#e77e2c']),edge,2);
+  trapLine([[-18,2.3],[17,2.3]],'#fff4b6',1.5);
+  for(const x of [-14,0,14]) biomeEllipse(x,3.8,2.2,2.2,'#b53c23');
+}
+
 function drawWornSkin(id,x,y,r) {
   const style=skinStyle(id), rd=r*TEFA_FIT;
   // Match tefaFace: eye centres at ±0.30rd and −0.07rd, smile at +0.31rd.
   if(style==='glasses' || style==='shades') drawSkin(id,x,y-.07*rd,.025*rd);
+  else if(style==='starSpecs') drawSkin(id,x,y-.07*rd,.30*rd/13);
+  else if(style==='royalWhiskers') {
+    ctx.save();ctx.translate(x,y+.195*rd);ctx.scale(.022*rd,.014*rd);
+    drawSkin(id,0,0,1);ctx.restore();
+  }
+  else if(style==='berryCrown') drawSkin(id,x,y-.74*rd,.0195*rd);
   else if(style==='mustache') drawSkin(id,x,y+.205*rd,.019*rd);
   else if(style==='bow') drawSkin(id,x+.29*rd,y-.77*rd,.022*rd);
   else if(style==='sprout') drawSkin(id,x,y-.88*rd,.019*rd);

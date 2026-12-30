@@ -6,16 +6,19 @@ const ctx = new Proxy({}, { get: (t, k) => /Gradient$/.test(k) ? () => ({ addCol
   const g = require('./_env')(ctx); const d = g.dbg();
   const up0 = { meat: 0, crust: 0, appetite: 0, spice: 0, nerve: 0, grit: 0, repel: 0, charge: 0, fury: 0 };
   // мусор и старые версии
-  assert.deepStrictEqual(d.migrate(null), { v: 6, worldSeed: null, legacyThrough: 0, oldBiomesThrough: 0, earned: 0, spent: 0, spiceUnits: 0, up: up0, skins: [], skin: 'none', tower: 1, log: {}, cp: 0 });
+  const plain = {head:'none',eyes:'none',mouth:'none',trail:'none',landing:'none'};
+  assert.deepStrictEqual(d.migrate(null), { v: 6, worldSeed: null, legacyThrough: 0, oldBiomesThrough: 0, earned: 0, spent: 0, spiceUnits: 0, up: up0, skins: [], skin: 'none', tower: 1, log: {}, cp: 0, outfit: plain, slotRev:{}, seenAwards:[], bestFood:0 });
   assert.equal(d.mergeSaves(d.migrate({v:6,spiceUnits:22}),d.migrate({v:6,spiceUnits:19})).spiceUnits,22);
   assert.deepStrictEqual(d.migrate({ v: 1, best: 300, coins: 77 }).earned, 77);
   const m3 = d.migrate({ v: 3, best: 5, earned: 500, spent: 360, up: { jumps: 2, magnet: 1 }, floor: 4, startFloor: 5, skin: 'crown' });
   assert.strictEqual(m3.earned, 500); assert.strictEqual(m3.spent, 0, 'потраченное на старые апгрейды возвращается'); assert.deepStrictEqual(m3.up, up0);
   assert.strictEqual(m3.skin, 'crown'); assert.strictEqual(m3.tower, 1); assert.deepStrictEqual(m3.log, {}); assert.strictEqual(m3.best, undefined);
+  assert.deepStrictEqual(m3.outfit,{...plain,head:'crown'});
+  assert.deepStrictEqual(d.migrate(m3),m3);
   // v4: потолки, мусор в log и skins, cp
   const m4 = d.migrate({ v: 4, earned: 900, spent: 1000, up: { meat: 30, nerve: 9, grit: -1, repel: 99, charge: 7, fury: 5, bogus: 3 }, skins: ['chef', 'nope', 'none'], skin: 'bow', tower: 3, log: { 1: { r: 'S', t: 90 }, 2: { r: 'X', t: 1 }, zz: { r: 'A', t: 5 } }, cp: 2 });
   assert.strictEqual(m4.spent, 900, 'spent не больше earned'); assert.deepStrictEqual(m4.up, { meat: 30, crust: 0, appetite: 0, spice: 0, nerve: 2, grit: 0, repel: 15, charge: 3, fury: 2 });
-  assert.deepStrictEqual(m4.skins, ['chef']); assert.strictEqual(m4.skin, 'bow'); assert.strictEqual(m4.tower, 3); assert.deepStrictEqual(m4.log, { 1: { r: 'S', t: 90 } }); assert.strictEqual(m4.cp, 2);
+  assert.deepStrictEqual(m4.skins, ['chef','bow']); assert.strictEqual(m4.skin, 'bow'); assert.strictEqual(m4.tower, 3); assert.deepStrictEqual(m4.log, { 1: { r: 'S', t: 90 } }); assert.strictEqual(m4.cp, 2);
   // слияние
   const a = d.migrate({ v: 4, earned: 100, spent: 40, up: { meat: 2 }, skins: ['chef'], skin: 'chef', tower: 4, log: { 1: { r: 'A', t: 100 }, 2: { r: 'S', t: 80 } }, cp: 1 });
   const b = d.migrate({ v: 4, earned: 90, spent: 60, up: { meat: 1, spice: 3 }, skins: ['crown'], skin: 'crown', tower: 3, log: { 1: { r: 'A', t: 90 }, 3: { r: 'C', t: 200 } }, cp: 2 });
@@ -25,6 +28,26 @@ const ctx = new Proxy({}, { get: (t, k) => /Gradient$/.test(k) ? () => ({ addCol
   assert.strictEqual(m.tower, 4); assert.deepStrictEqual(m.log, { 1: { r: 'A', t: 90 }, 2: { r: 'S', t: 80 }, 3: { r: 'C', t: 200 } }, 'по башне лучший рейтинг, при равном — меньшее время');
   assert.strictEqual(m.cp, 1, 'чекпоинт из сохранения с большей башней');
   assert.strictEqual(d.mergeSaves(a, Object.assign({}, b, { tower: 4 })).cp, 2, 'при равной башне — максимум');
+  // Two single-item profiles never manufacture a combined outfit.
+  const oldFace = d.migrate({v:6,skin:'glasses'}), oldHat = d.migrate({v:6,skin:'sprout'});
+  for (const merged of [d.mergeSaves(oldFace,oldHat),d.mergeSaves(oldHat,oldFace)]) {
+    assert.deepStrictEqual(merged.outfit,{...plain,head:'sprout'});
+    assert.ok(merged.skins.includes('glasses'));
+  }
+  const invalid = d.migrate({v:6,tower:1,skin:'berryCrown',skins:['trailFrost','trailFrost','starSpecs','glasses','glasses'],
+    outfit:{head:'berryCrown',eyes:'shades',mouth:'glasses',trail:'trailFrost',landing:'landFlour',invalid:'glasses'},
+    slotRev:{eyes:-1,mouth:1.5,landing:'7',invalid:99},bestFood:Infinity,seenAwards:['landFlour','bogus',null]});
+  assert.deepStrictEqual(invalid.outfit,plain);
+  assert.deepStrictEqual(invalid.slotRev,{});
+  assert.equal(invalid.skin,'none');
+  assert.equal(invalid.bestFood,0);
+  assert.deepStrictEqual(invalid.seenAwards,[]);
+  assert.deepStrictEqual(invalid.skins,['glasses']);
+  const missing=d.migrate({v:6,skin:'dragon',outfit:{...plain,head:'dragon'},slotRev:{head:3},skins:[]});
+  assert.equal(missing.skin,'none');
+  assert.deepStrictEqual(missing.outfit,plain);
+  assert.deepStrictEqual(missing.skins,[]);
+  assert.equal(d.migrate({v:6,skin:'exam_5',log:{5:{r:'A',t:30}}}).skin,'none');
   // снимок не делит ссылки с save; coins()
   await d.YG.init(); await d.loadSave(); d.save.earned = 50; d.save.spent = 20; assert.strictEqual(d.coins(), 30);
   d.save.log[1] = { r: 'B', t: 10 }; d.persist(); const snap = JSON.parse(g.store.get('teft_save'));
@@ -48,17 +71,40 @@ const ctx = new Proxy({}, { get: (t, k) => /Gradient$/.test(k) ? () => ({ addCol
   const accessories = ['sprout', 'cherry', 'shades', 'beanie', 'pretzel', 'teacup', 'cowboy', 'pilot', 'dragon'];
   assert.deepStrictEqual(d.SKIN_ORDER.slice(0, 12), ['none', 'chef', 'glasses', 'crown', 'bow', 'mustache',
     'sprout', 'cherry', 'shades', 'beanie', 'pretzel', 'teacup']);
-  const beforePrices={...firstSave,earned:3200,spent:2970,skin:'teacup',equipRev:1,
+  const oldV6={v:6,worldSeed:firstSave.worldSeed};
+  const thirdPurchase={...oldV6,skins:['sprout','bow'],skin:'glasses',equipRev:1,earned:670,spent:370};
+  const collector=await openWorld(0,thirdPurchase);
+  assert.deepStrictEqual(collector.save.skins,['sprout','bow','glasses']);
+  assert.deepStrictEqual(collector.save.outfit,{...plain,eyes:'glasses'});
+  assert.ok(collector.awardItems(collector.save).includes('royalWhiskers'));
+  assert.ok(collector.equipSkin('royalWhiskers'));
+  const collectorSaved=collector.snapshot();
+  assert.deepStrictEqual(collectorSaved.outfit,{...plain,eyes:'glasses',mouth:'royalWhiskers'});
+  assert.equal(collector.coins(),300);
+  assert.deepStrictEqual(collectorSaved.seenAwards,['royalWhiskers']);
+  for(const [a,b] of [[thirdPurchase,collectorSaved],[collectorSaved,thirdPurchase]]) {
+    const restored=await openWorld(0,a,b);
+    assert.deepStrictEqual(restored.snapshot(),collectorSaved);
+  }
+  for (const id of d.SKIN_ORDER.slice(1)) {
+    const oldChoice=d.migrate({...oldV6,skin:id});
+    assert.deepStrictEqual(oldChoice.skins,[id]);
+    assert.deepStrictEqual(oldChoice.outfit,{...plain,[d.lookSlot(id)]:id});
+    assert.deepStrictEqual(d.migrate(oldChoice),oldChoice);
+  }
+  const beforePrices={...oldV6,earned:3200,spent:2970,skin:'teacup',equipRev:1,
     skins:['sprout','bow','cherry','glasses','shades','mustache','beanie','pretzel','teacup']};
   const grandfathered=await openWorld(42,beforePrices);
   assert.deepStrictEqual(grandfathered.save.skins,beforePrices.skins);
   assert.equal(grandfathered.save.skin,'teacup');assert.equal(grandfathered.coins(),230);
+  assert.deepStrictEqual(grandfathered.save.outfit,{...plain,head:'teacup'});
   const legacy = { v: 4, skin: 'crown', skins: ['glasses'], log: { 5: { r: 'S', t: 60 } } };
   for (const skin of accessories) {
-    const purchase = { ...firstSave, skin, skins: [skin], equipRev: 2, log: { 10: { r: 'S', t: 77 } } };
+    const purchase = { ...oldV6, skin, skins: [skin], equipRev: 2, log: { 10: { r: 'S', t: 77 } } };
     const loaded = await openWorld(42, purchase, legacy);
     const collection = [skin, 'crown', 'glasses', 'exam_5', 'exam_10'].sort();
     assert.strictEqual(loaded.save.skin, skin);
+    assert.deepStrictEqual(loaded.save.outfit,{...plain,[d.lookSlot(skin)]:skin});
     assert.deepStrictEqual(loaded.snapshot().skins.sort(), collection);
     const restored = await openWorld(42, null, loaded.snapshot());
     assert.strictEqual(restored.save.skin, skin);
@@ -67,8 +113,83 @@ const ctx = new Proxy({}, { get: (t, k) => /Gradient$/.test(k) ? () => ({ addCol
       const recent = d.migrate({ ...legacy, skin: choice, equipRev: 3 });
       assert.strictEqual(d.mergeSaves(recent, loaded.snapshot()).skin, choice);
       assert.strictEqual(d.mergeSaves(loaded.snapshot(), recent).skin, choice);
+      assert.deepStrictEqual(d.mergeSaves(recent,loaded.snapshot()).outfit,recent.outfit);
     }
   }
+  // Both devices started on the same tower, changed different slots and
+  // marked different awards seen. A local removal must beat a stale cloud hat.
+  const collection=['pilot','glasses','shades','mustache'];
+  const shared={...oldV6,tower:4,skins:collection,earned:6700,spent:5200};
+  const desktop=d.migrate({...shared,skin:'trailFrost',equipRev:4,bestFood:46,
+    seenAwards:['trailFrost','trailFrost','landSugar','bogus'],
+    outfit:{...plain,head:'pilot',eyes:'glasses',trail:'trailFrost'},
+    slotRev:{head:1,eyes:2,trail:4}});
+  const phone=d.migrate({...shared,skin:'landSugar',equipRev:5,bestFood:60,
+    seenAwards:['landFlour','landSugar'],
+    outfit:{...plain,eyes:'shades',mouth:'royalWhiskers',landing:'landSugar'},
+    slotRev:{head:3,eyes:2,mouth:4,landing:5}});
+  assert.deepStrictEqual(desktop.seenAwards,['trailFrost']);
+  assert.deepStrictEqual(phone.seenAwards.slice().sort(),['landFlour','landSugar']);
+  const combined=await openWorld(0,phone,desktop);
+  assert.deepStrictEqual(combined.save.outfit,{...plain,eyes:'glasses',mouth:'royalWhiskers',trail:'trailFrost',landing:'landSugar'});
+  assert.deepStrictEqual(combined.save.slotRev,{head:3,eyes:2,mouth:4,trail:4,landing:5});
+  assert.equal(combined.save.bestFood,60);
+  assert.equal(combined.save.skin,'landSugar');
+  assert.equal(combined.coins(),1500);
+  assert.deepStrictEqual(combined.save.seenAwards.slice().sort(),['landFlour','landSugar','trailFrost']);
+  assert.deepStrictEqual(combined.save.skins,collection);
+  const savedOutfit=combined.snapshot();
+  // A tab on 0.0.0.14 cannot represent the active effect in skin. Passing a
+  // new tower there keeps equipRev but omits outfit, bestFood and seenAwards.
+  const staleTab={...shared,skin:'none',equipRev:5,tower:5,cp:1};
+  for (const [local,cloud] of [[savedOutfit,staleTab],[staleTab,savedOutfit]]) {
+    const reopened=await openWorld(0,local,cloud);
+    for (const state of [reopened.snapshot(),await reopened.YG.getData()]) {
+      assert.deepStrictEqual(state.outfit,savedOutfit.outfit);
+      assert.deepStrictEqual(state.slotRev,savedOutfit.slotRev);
+      assert.deepStrictEqual(state.seenAwards,savedOutfit.seenAwards);
+      assert.equal(state.bestFood,60);
+      assert.equal(state.skin,'landSugar');
+      assert.equal(state.tower,5);assert.equal(state.cp,1);
+    }
+  }
+  // An old client writes the cloud after this device has already loaded.
+  const liveEnv=require('./_env')(ctx);
+  liveEnv.store.set('teft_save',JSON.stringify(savedOutfit));
+  const live=liveEnv.dbg();
+  await live.YG.init();await live.loadSave();await liveEnv.flush();
+  liveEnv.store.set('teft_cloud_mock',JSON.stringify(staleTab));
+  live.save.earned+=50;
+  live.persist();
+  await liveEnv.flush();
+  const repaired=await live.YG.getData();
+  assert.deepStrictEqual(repaired.outfit,savedOutfit.outfit);
+  assert.deepStrictEqual(repaired.slotRev,savedOutfit.slotRev);
+  assert.deepStrictEqual(repaired.seenAwards,savedOutfit.seenAwards);
+  assert.equal(repaired.bestFood,60);
+  assert.equal(repaired.earned,savedOutfit.earned+50);
+  assert.equal(repaired.tower,5);assert.equal(repaired.cp,1);
+  // A subsequent change to just one slot must also preserve the other four.
+  const withHat={...savedOutfit,outfit:{...savedOutfit.outfit,head:'pilot'},
+    slotRev:{...savedOutfit.slotRev,head:6},skin:'pilot',equipRev:6};
+  assert.deepStrictEqual(d.mergeSaves(staleTab,withHat).outfit,withHat.outfit);
+  const newerRemoval=d.mergeSaves({...staleTab,equipRev:7},withHat);
+  assert.deepStrictEqual(newerRemoval.outfit,plain);
+  assert.equal(newerRemoval.bestFood,60);
+  assert.deepStrictEqual(newerRemoval.seenAwards,savedOutfit.seenAwards);
+  // Defaults make the old record logically equal after migration. Check the
+  // actual cloud payload, too, including partial v6 records without new fields.
+  for(const key of ['outfit','slotRev','bestFood','seenAwards']) {
+    const partial={...firstSave};delete partial[key];
+    assert.deepStrictEqual(d.migrate(partial),firstSave);
+    const upgraded=await openWorld(42,firstSave,partial);
+    assert.deepStrictEqual(await upgraded.YG.getData(),firstSave);
+  }
+  const again=await openWorld(0,null,savedOutfit);
+  assert.deepStrictEqual(again.snapshot(),savedOutfit);
+  again.save.outfit.eyes='none';again.save.slotRev.eyes=7;again.save.seenAwards.length=0;
+  assert.equal(savedOutfit.outfit.eyes,'glasses');assert.equal(savedOutfit.slotRev.eyes,2);
+  assert.equal(savedOutfit.seenAwards.length,3);
   assert.strictEqual(firstSave.worldSeed, 0xffffffff);
   first.die('fall'); first.restartTower();
   assert.deepStrictEqual(first.tower, layout, 'после смерти башня прежняя');

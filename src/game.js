@@ -55,7 +55,7 @@ function heal(n) {
 function newRun() { return { shield: false, parsleyTime: 0, time: 0, runCoins: 0, bankedCoins: 0, spiceUnits: save.spiceUnits, deaths: 0, usedContinue: 0, usedDouble: false, foodEaten: 0, foodTotal: 0, cp: 0, lastLandId: 0, visited: new Set(), campT: 0, flyCd: 0, lastFlyMeal: 0, invuln: 0, reason: '', rating: null, bonus: 0, progress: 0, finished: false, bannerT: 0 }; }
 function cpPlatform(k) { return tower.platforms.find(p => k ? p.cp === k : p.start) || tower.platforms[0]; }
 function placeAt(p) { // появление — не посадка: миска не липнет, полка не тащит (спека v2.2a §6.1, §6.3)
-  clearMovement();
+  clearMovement();clearOutfitFx();
   ball.tape = null;
   ball.x = p.x; ball.y = p.y - ball.r; ball.vx = 0; ball.vy = 0; ball.onPlatform = p.id; ball.charges = chargesMax(); ball.stuck = false; ball.slide = 0;
   ball.sq = 0; ball.sqv = 0; ball.tilt = 0; ball.tiltv = 0; ball.mouth = 0; ball.face = 0; ball.hot = 0; ball.alive = true;
@@ -66,7 +66,7 @@ function respawnAt(p) { placeAt(p); camY = ball.y - standingLookAhead(); camRese
 // башня N с нуля; fromCp > 0 — старт с чекпоинта сохранения (новая сессия: считается одной смертью)
 function startTower(N, fromCp = 0, replay = false) {
   tower = buildTower(N, N <= save.legacyThrough ? 0 : save.worldSeed);
-  refreshJournal();
+  refreshJournal();refreshAwards();
   roofP = tower.platforms.find(p => p.roof); run = newRun(); run.replay = replay; run.foodTotal = tower.items.length; run.bannerT = BANNER_T;
   if (fromCp && !tower.platforms.some(p => p.cp === fromCp)) fromCp = 0; // битый чекпоинт из сохранения
   resetPower(); resetFlies(); resetFx(); resetPours(5); // первый налив масла не раньше 5 с
@@ -217,6 +217,7 @@ function finishTower() {
   if (run.finished) return;
   clearMovement();
   const N = tower.tp.N, rt = ratingFor(run, tower.tp);
+  const before=awardItems(save);
   run.rating = rt; run.finished = true;
   if (!run.replay) {
     run.bonus = bonusCoins(N, rt.letter, tower.tp.bonusPct);
@@ -231,7 +232,10 @@ function finishTower() {
     const skin = examSkin(N);
     if (!save.skins.includes(skin)) save.skins.push(skin);
   }
-  refreshJournal(); persist();
+  save.bestFood=Math.max(save.bestFood||0,run.foodEaten);
+  refreshJournal();refreshAwards();
+  run.awards=earnedAwards.filter(id=>!before.includes(id));
+  persist();
   ball.x = clamp(ball.x, roofP.x - roofP.w / 2 + ball.r, roofP.x + roofP.w / 2 - ball.r); ball.y = roofP.y - ball.r; ball.vx = 0; ball.vy = 0; ball.onPlatform = roofP.id; // под экраном финиша Тефа стоит на крыше
   state = 'finish'; tGame = 0;
   if (isExamTower(N) && rt.letter==='S') sfx.examSkin(); else sfx.finish(); camShake = 8; YG.gameplayStop();
@@ -245,7 +249,7 @@ function reachCheckpoint(p) {
 function onLand(p, vy) {
   jumpOwner = null;
   ball.charges = chargesMax();
-  if (vy > 80) { squash(Math.min(vy, 900) * 0.5); crumbs(ball.x, ball.y + ball.r); landingSound(p.type, vy); }
+  if (vy > 80) { squash(Math.min(vy, 900) * 0.5); crumbs(ball.x, ball.y + ball.r); landingSound(p.type, vy); triggerLandingFx(); }
   run.lastLandId = p.id;
   if (!run.visited.has(p.id)) { run.visited.add(p.id); onPower(powerAdd(1)); flyStreakAdd(1); } // только первая посадка: прыжками туда-обратно шкалу не накрутить
   if (p.cp > run.cp) reachCheckpoint(p);
@@ -328,7 +332,11 @@ function updateRun(dt) {
 }
 function update(dt) {
   tGame += dt;
-  if (state === 'play' && ball.alive) updateRun(dt);
+  if(state==='play' && ball.alive) {
+    updateRun(dt);
+    if(state==='play')tickOutfitFx(dt);
+    else clearOutfitFx();
+  }
   // Даже после последнего укуса крыса успевает скрыться за экраном результатов.
   if (tower?.tp.theme === 'cellar') {
     for (const h of tower.hazards) if (h.phase === 'flee' && !h.gone) advanceFleeingRat(h, dt);

@@ -35,6 +35,22 @@ startBoot().then(() => {
 });
 `;
 fs.writeFileSync(path.join(DIST, 'shop-preview.html'), bundle(preview, previewCode));
+// Try every cosmetic award on an isolated profile, then play with the outfit.
+const outfitPreview = preview.replace('Примерочная Тефы · пробные монеты','Тефтеля · все награды для примерки');
+const outfitCode = 'window.__TEFT_CFG = {manualBoot:true};\n' + code + `
+YG.init = async () => {};
+biomePreview = () => 16;
+startBoot().then(() => {
+  const outfit = {head:'berryCrown',eyes:'starSpecs',mouth:'royalWhiskers',trail:'trailStars',landing:'landSugar'};
+  Object.assign(save,migrate({v:SAVE_VERSION,worldSeed:42,tower:16,up:{meat:1,crust:2},
+    skins:Object.keys(TAILOR_PRICES),skin:outfit.head,outfit,bestFood:89,
+    log:{5:{r:'S',t:71},10:{r:'S',t:105},15:{r:'S',t:144}}}));
+  startTower(16,0);
+  openWardrobe();
+  draw();
+});
+`;
+fs.writeFileSync(path.join(DIST,'outfit-preview.html'),bundle(outfitPreview,outfitCode));
 // Isolated practice example, excluded from the platform archive like the fitting room.
 const examPreview = preview.replace('Примерочная Тефы · пробные монеты','Тефтеля · пробная пересдача');
 const examCode = 'window.__TEFT_CFG = {manualBoot:true};\n' + code + `

@@ -164,7 +164,7 @@ function onTap(x, y) {
   }
   if ((state === 'dead' || state === 'finish') && tGame < 0.6) return;
   const b = hitButton(x, y); if (!b) return;
-  const previousSkin = save.skin;
+  const previousRev=save.equipRev;
   if (b.id === 'play' && runInMenu) {
     runInMenu = false;
     state = 'play';
@@ -185,11 +185,8 @@ function onTap(x, y) {
     startTower(save.tower,save.cp); state='title';
     artPrepare(tower.tp.theme).then(artWarmLoop);
   } else if (b.id === 'wearReward') equipSkin(examSkin(tower.tp.N));
-  else if (b.id === 'wardrobe') openWardrobe();
-  else if (b.id === 'skinPrev' || b.id === 'skinNext') moveWardrobe(b.id==='skinPrev'?-1:1);
-  else if (b.id.startsWith('wearItem_')) wardrobeIndex=Number(b.id.slice(9));
-  else if (b.id === 'backShop') state='shop';
-  else if (b.id === 'wear') equipSkin(ownedLooks()[wardrobeIndex]);
+  else if (state==='wardrobe') collectionTap(b.id);
+  else if (b.id==='wardrobe' || b.id==='awards')openWardrobe(b.id==='awards');
   else if (b.id === 'sound') {
     setSound(!soundEnabled);
     if (!biomePreview()) {try { YG.storage?.setItem('teft_sound',soundEnabled?'on':'off'); } catch {}}
@@ -211,16 +208,15 @@ function onTap(x, y) {
   }
   else if (b.id === 'prizesNext' || b.id === 'prizesPrev') selectShelf(2,prizePage+(b.id==='prizesNext'?1:-1));
   else if (b.id === 'tryPose') fittingPose=(fittingPose+1)%FIT_POSES.length;
-  else if (b.id.startsWith('pose_')) fittingPose=Number(b.id.slice(5));
   else if (b.id === 'shopRetake') openExams(examNumber(shopSelected));
   else if (b.id.startsWith('offer_')) shopSelected=b.id.slice(6);
   else if (b.id === 'buy') buyOffer(shopSelected);
   else if (b.id === 'equipShop') equipSkin(shopSelected);
-  else if (b.id === 'unequipShop' && shopSelected===save.skin) { equipSkin('none'); shopSelected='none'; }
+  else if (b.id === 'unequipShop') { removeLook(shopSelected); shopSelected='none'; }
   else if (b.id === 'backTitle') state='title';
   else if (b.id === 'backFinish') state='finish';
   else if (b.id === 'journalUp' || b.id === 'journalDown') scrollJournal(b.id==='journalUp'?-1:1);
-  if (save.skin !== previousSkin) sfx.dress();
+  if (save.equipRev!==previousRev) sfx.dress();
   else if ((state==='shop' || state==='wardrobe') && b.id!=='buy') sfx.select();
   clearButtons();
 }
@@ -276,7 +272,8 @@ window.addEventListener('keydown', e => {
   touchHints = false;
   if (awaitTap) { onTap(W / 2, H / 2); return; }
   if (pauseKey) {
-    if (state==='exams') { exitExam(); clearButtons(); }
+    if (state==='wardrobe') { closeWardrobe(); clearButtons(); }
+    else if (state==='exams') { exitExam(); clearButtons(); }
     else if (state==='play') onTap(PAUSE_BTN.x,PAUSE_BTN.y);
     return;
   }
