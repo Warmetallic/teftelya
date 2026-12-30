@@ -32,5 +32,19 @@ biomePreview = () => 1;   // Как в галерее биомов, прогре
 startBoot().then(() => { save.earned = 3000; openShop('looks'); });
 `;
 fs.writeFileSync(path.join(DIST, 'shop-preview.html'), bundle(preview, previewCode));
+// Isolated practice example, excluded from the platform archive like the fitting room.
+const examPreview = preview.replace('Примерочная Тефы · пробные монеты','Тефтеля · пробная пересдача');
+const examCode = 'window.__TEFT_CFG = {manualBoot:true};\n' + code + `
+YG.init = async () => {};
+biomePreview = () => 6;
+startBoot().then(() => {
+  save.log[5] = {r:'A',t:81};
+  save.cp = 1;
+  startTower(6,save.cp);
+  openExams();
+  draw();
+});
+`;
+fs.writeFileSync(path.join(DIST,'exam-preview.html'),bundle(examPreview,examCode));
 const kb = f => (fs.statSync(path.join(DIST, f)).size / 1024).toFixed(1) + ' КБ';
 console.log('dist/index.html ' + kb('index.html') + ', dist/teftelya.zip ' + kb('teftelya.zip'));

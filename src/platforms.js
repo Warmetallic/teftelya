@@ -24,12 +24,12 @@ function tryLand(platforms, prevBottom) {
 }
 // движение подносов, нагрев сковородок, крошение сыра, отсчёт тостера, подброс лопаткой, удержание стоящей Тефы.
 // События: [{ type: 'burn' | 'crumble' | 'launch', p }]
-function updatePlatforms(dt, platforms, tp) {
+function updatePlatforms(dt, platforms, tp, readingIntro = false) {
   const ev = [];
   const standing = platformById(platforms, ball.onPlatform);
   for (const p of platforms) {
     if (p.type === 'pan' || (tp?.effects?.heat && !p.teachingSurface && p.room !== 'safe' && p.room !== 'pantry')) {
-      if (p === standing) {
+      if (p === standing && !(p.start && readingIntro)) {
         p.hotT = (p.hotT || 0) + dt;
         if (p.hotT >= heatLimit(p, tp)) { p.hotT = 0; ev.push({ type: 'burn', p }); }
       } else if (p.hotT) p.hotT = Math.max(0, p.hotT - dt * 2);

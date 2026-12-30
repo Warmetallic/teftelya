@@ -30,6 +30,50 @@ const ctx = new Proxy({}, { get: (t, k) => /Gradient$/.test(k) ? () => ({ addCol
   assert.deepStrictEqual(P1.filter(p => p.cp).map(p => p.cp), [1, 2], 'чекпоинты на рядах 20 и 40');
   for (const p of P1) assert.ok(p.y === -p.row * d.ROW_H, 'ряд ' + p.row + ' на своей высоте'); // === , а не strictEqual: для ряда 0 сравниваем 0 и −0
   assert.strictEqual(t1.path[0], P1[0].id); assert.strictEqual(t1.path.at(-1), roof.id);
+  // Стык секций подчиняется тому же пределу, что и обычный пролёт. На обе
+  // половины добавленной ступени хватает одного прицельного прыжка.
+  for (const n of [1,2,3,4]) for (const seed of [0,1,2,5,11,23,42,128,777,1023]) {
+    const level = d.buildTower(n, seed), byId = new Map(level.platforms.map(p => [p.id, p]));
+    assert.equal(byId.size, level.platforms.length);
+    const route = level.path.map(id => byId.get(id));
+    for (let i=1; i<route.length; i++) {
+      const a = route[i-1], b = route[i];
+      assert.ok(b.row > a.row && b.row-a.row <= level.tp.gapMax+1, 'ранний пролёт до трёх рядов');
+      if (a.room !== 'landing' && b.room !== 'landing') continue;
+      assert.equal(b.row-a.row, 2);
+      for (const m of [1,4,8]) {
+        const r = d.radiusFor(m);
+        assert.ok(!d.jumpPlan(a.x,a.y-r,r,b.x,b.y).double);
+      }
+    }
+    for (const step of level.platforms.filter(p => p.room === 'landing')) {
+      assert.ok(step.rest && !level.hazards.some(h => h.host === step.id));
+      assert.ok(!level.pickups.some(it => it.host === step.id));
+    }
+  }
+  const rowsNearCheckpoint = t => t.path.map(id => t.platforms.find(p => p.id===id).row).filter(n => n>=16 && n<=20);
+  assert.deepEqual(rowsNearCheckpoint(t1), [16,18,20]);
+  d.save.oldBiomesThrough = 1;
+  assert.deepEqual(rowsNearCheckpoint(d.buildTower(1)), [16,20], 'мир со старой разметкой сохранён');
+  d.save.oldBiomesThrough = 0;
+  // Выход сразу после ножа, с доски или с крысиной полки оставляем свободным.
+  // Финальный разрыв экзамена сохраняет нож независимо от предыдущего пролёта.
+  for (const n of [13,14,16,17,20,25,26,27,30]) for (const seed of [0,1,2,42]) {
+    const t=d.buildTower(n,seed), byId=new Map(t.platforms.map(p=>[p.id,p]));
+    const route=t.path.map(id=>byId.get(id));
+    const gaps=new Set(t.hazards.filter(h=>h.type==='knife' && h.board===undefined)
+      .map(h=>Math.floor(-h.y/d.ROW_H)));
+    if (t.tp.exam) assert.ok(gaps.has(t.tp.baseRows));
+    let last;
+    for (let i=0; i+1<route.length; i++) {
+      const p=route[i];
+      if (!gaps.has(p.row) || p.row>=t.tp.baseRows) continue;
+      assert.notEqual(p, last, 'два ножа подряд у одной площадки отдыха');
+      assert.notEqual(p.type, 'board');
+      assert.ok(!t.hazards.some(h=>h.type==='rat' && h.host===p.id));
+      last=route[i+1];
+    }
+  }
   // правила для башен 1–100
   const BASE = ['plate', 'pan', 'tray', 'cheese'], share = { plate: 0, pan: 0, tray: 0, cheese: 0 }, ushare = { plate: 0, uniq: 0, all: 0 }, r8 = d.radiusFor(8); let air = 0, links = 0;
   for (let N = 1; N <= 100; N++) {

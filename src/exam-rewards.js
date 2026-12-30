@@ -6,6 +6,10 @@ function examNumber(id) {
   return Number.isSafeInteger(n) && n % 5 === 0 ? n : 0;
 }
 const examSkin = n => 'exam_'+n;
+function canRetakeExam(n) {
+  return Number.isSafeInteger(n) && n > 0 && n < save.tower && isExamTower(n)
+    && !!save.log[n] && save.log[n].r !== 'S' && !save.skins.includes(examSkin(n));
+}
 function skinStyle(id) {
   const n=examNumber(id);
   return n ? EXAM_STYLES[(n/5-1)%EXAM_STYLES.length] : id;

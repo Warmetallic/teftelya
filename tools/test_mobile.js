@@ -12,7 +12,7 @@ async function serveBuild() {
   const server = http.createServer(async (req,res)=>{
     const file = new URL(req.url,'http://localhost').pathname;
     if (file==='/sdk.js') { res.writeHead(200,{'Content-Type':'text/javascript'});res.end();return; }
-    if (file!=='/' && !/^\/assets\/[\w./-]+$/.test(file)) {res.writeHead(404).end();return;}
+    if (file!=='/' && file!=='/exam-preview.html' && !/^\/assets\/[\w./-]+$/.test(file)) {res.writeHead(404).end();return;}
     const target = path.resolve(dist,'.'+(file==='/'?'/index.html':file));
     if (!target.startsWith(dist+path.sep)) {res.writeHead(404).end();return;}
     try {
@@ -290,6 +290,37 @@ async function testPhone(name,url,bot,language) {
     if (name==='iphone') {
       assert.equal(await page.evaluate(()=>__dbg.save.skin),'glasses');
       assert.ok(await page.evaluate(()=>__dbg.save.skins.includes('sprout')));
+    }
+    if (language==='ru') {
+      // The local example has its own missed exam, isolated from this campaign.
+      const saved=await page.evaluate(()=>localStorage.getItem('teft_save'));
+      const cloudBefore=structuredClone(cloud);
+      await page.goto(url+'/exam-preview.html');
+      await page.waitForFunction(()=>window.__dbg?.state==='exams');
+      await page.setViewportSize(compact);
+      await page.waitForFunction(()=>__dbg.view.winH===innerHeight);
+      await tapButton('replay_5');
+      await page.waitForFunction(()=>__dbg.state==='play' && __dbg.run.replay);
+      await page.touchscreen.tap(compact.width/2,compact.height-55);
+      await page.waitForFunction(()=>__dbg.ball.onPlatform===null);
+      await page.touchscreen.tap(compact.width/2,33*compact.width/480);
+      await tapButton('pauseMenu');
+      await page.waitForFunction(()=>__dbg.state==='title' && __dbg.tower.tp.N===6 && __dbg.run.cp===1);
+      await tapButton('exams');
+      await page.waitForFunction(()=>__dbg.buttons.some(b=>b.id==='replay_5'));
+      await screenshot('retake');
+      await tapButton('replay_5');
+      const result=await page.evaluate(()=>{
+        const d=__dbg;
+        d.run.foodEaten=Math.ceil(d.run.foodTotal*.8);
+        d.finishTower();
+        return [d.run.rating.letter,d.coins(),d.save.tower,d.save.cp];
+      });
+      assert.deepEqual(result,['S',0,6,1]);
+      await tapButton('wearReward'); await tapButton('exitExam');
+      assert.deepEqual(await page.evaluate(()=>[__dbg.save.skin,__dbg.run.cp,__dbg.state]),['exam_5',1,'title']);
+      assert.equal(await page.evaluate(()=>localStorage.getItem('teft_save')),saved);
+      assert.deepEqual(cloud,cloudBefore);
     }
     assert.deepEqual(errors,[]);
     console.log(name,language,engine.name(),browser.version(),device.viewport,

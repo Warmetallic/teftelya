@@ -5,7 +5,14 @@ const RANK_COLOR = { S: '#ffe08a', A: '#8ff0a4', B: '#9ad0ff', C: '#e6e6e6', D: 
 function clearButtons() { buttons.length = 0; }
 function hitButton(x, y) { for (const b of buttons) if (Math.abs(x - b.x) <= b.w / 2 && Math.abs(y - b.y) <= b.h / 2) return b; return null; }
 function dim(alpha) { const b = fieldBounds(); ctx.fillStyle = `rgba(20,12,8,${alpha})`; ctx.fillRect(b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0); }
-function fmtTime(s) { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
+// Show partial seconds on the exam so that 175.2 s and 175.3 s do not look identical.
+// Round elapsed time upwards to avoid showing a missed deadline as an exact tie.
+function fmtTime(s, precise=true) {
+  const ticks=precise ? Math.ceil(Math.max(0,s)*10) : 10*Math.round(Math.max(0,s));
+  const seconds=Math.floor(ticks/10), tenth=ticks%10;
+  const fraction=tenth ? (LANG==='en'?'.':',')+tenth : '';
+  return Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')+fraction;
+}
 // style: undefined — жёлтая основная; 'neutral' — светлая второстепенная; 'dim' — недоступная
 function button(id, x, y, w, h, label, sub, ad, style, fontSize=24) {
   const b = { id, x, y, w, h, label, sub, ad }; buttons.push(b);
@@ -20,8 +27,11 @@ function button(id, x, y, w, h, label, sub, ad, style, fontSize=24) {
 }
 const JOURNAL_TOP=636, JOURNAL_ROWS=3;
 let journalRows=[], journalOffset=0, wardrobeIndex=0;
+const EXAMS_PER_PAGE = 4;
+let missedExams=[], examPage=0;
 function refreshJournal() {
   journalRows=Object.keys(save.log).map(Number).sort((a,b)=>b-a);
+  missedExams=journalRows.filter(canRetakeExam);
   journalOffset=0;
 }
 function scrollJournal(delta) {
@@ -33,13 +43,16 @@ function drawJournal() {
   ctx.fillStyle='rgba(40,31,25,.94)';rrect(left,y-10,width,140,12);ctx.fill();
   ctx.textAlign='left';ctx.fillStyle='#f2d39d';ctx.font='bold 18px system-ui';
   ctx.fillText(T('journal'),left+17,y+17);
+  if (missedExams.length) {
+    button('exams',W-left-121,y+11,157,36,T('replay.open')+' ('+missedExams.length+')','',false,undefined,16);
+  }
   const visible=journalRows.slice(journalOffset,journalOffset+JOURNAL_ROWS);
   visible.forEach((n,i)=>{
     const entry=save.log[n],line=y+46+i*29;
     ctx.textAlign='center';ctx.fillStyle=RANK_COLOR[entry.r];ctx.font='900 19px system-ui';ctx.fillText(entry.r,left+26,line);
     ctx.textAlign='left';ctx.font='15px system-ui';ctx.fillStyle='#f3ebdb';ctx.fillText(T('tower')+' '+n+' · '+T('theme.'+themeFor(n).id),left+48,line,196);
     if (isExamTower(n) && entry.r==='S') drawSkin(examSkin(n),W-left-96,line-5,.41);
-    ctx.textAlign='right';ctx.fillText(fmtTime(entry.t),W-left-49,line);
+    ctx.textAlign='right';ctx.fillText(fmtTime(entry.t,false),W-left-49,line);
   });
   if (journalRows.length>JOURNAL_ROWS) {
     if(journalOffset>0) button('journalUp',W-left-20,y+38,32,38,'↑','',false,'dim');
@@ -56,6 +69,45 @@ function examTicket(n, y, line, heading, actionWidth=0) {
   ctx.textAlign='left';ctx.fillStyle='#483b32';ctx.font='bold 18px system-ui';
   ctx.fillText(heading || T('exam.title',n)+' · '+skinName(skin),128,y+26,289-actionWidth);
   ctx.fillStyle='#624e3c';ctx.font='15px system-ui';ctx.fillText(line,128,y+49,288-actionWidth);ctx.textAlign='center';
+}
+function examsScreen() {
+  clearButtons(); dim(.81);
+  const pages=Math.ceil(missedExams.length/EXAMS_PER_PAGE), start=examPage*EXAMS_PER_PAGE;
+  const list=missedExams.slice(start,start+EXAMS_PER_PAGE);
+  const top=H/2-(252+list.length*102+(pages>1?62:0))/2;
+  const line=(y,text,size,color,weight=600)=>{
+    ctx.textAlign='center';ctx.fillStyle=color;ctx.font=weight+' '+size+'px system-ui';
+    ctx.fillText(text,W/2,y,W-56);
+  };
+  line(top+27,T('replay.title'),36,'#fff4e3',900);
+  line(top+67,T('replay.goal'),22,'#ffda80',800);
+  line(top+96,T('replay.rules'),18,'#f5ebdc');
+  list.forEach((n,i)=>{
+    const y=top+122+i*102, skin=examSkin(n);
+    ctx.fillStyle='#efe2c3';rrect(32,y,416,90,14);ctx.fill();
+    drawSkin(skin,78,y+55,1.16);
+    ctx.strokeStyle='#bba27a';ctx.lineWidth=1;ctx.setLineDash([3,5]);
+    ctx.beginPath();ctx.moveTo(119,y+9);ctx.lineTo(119,y+81);ctx.stroke();ctx.setLineDash([]);
+    ctx.textAlign='left';ctx.fillStyle='#664b35';ctx.font='650 16px system-ui';
+    ctx.fillText(T('tower')+' '+n+' · '+save.log[n].r,135,y+23,175);
+    ctx.fillStyle='#322119';ctx.font='800 19px system-ui';ctx.fillText(skinName(skin),135,y+49,179);
+    ctx.fillStyle='#644c35';ctx.font='600 15px system-ui';
+    ctx.fillText(T('chk.time')+' ≤ '+fmtTime(towerParams(n).par),135,y+72,170);
+    button('replay_'+n,378,y+45,112,50,T('play'),'',false,undefined,19);
+  });
+  let y=top+122+list.length*102;
+  if (pages>1) {
+    if (examPage>0) button('examsPrev',130,y+23,68,46,'←','',false,'dim');
+    if (examPage+1<pages) button('examsNext',350,y+23,68,46,'→','',false,'dim');
+    line(y+29,(examPage+1)+' / '+pages,18,'#fff4e3');
+    y+=62;
+  }
+  line(y+21,T('replay.free'),17,'#f4dbac');
+  line(y+48,T('replay.safe',save.tower),17,'#c7dfbb');
+  button('examsBack',W/2,y+102,206,50,T('back'),'',false,'neutral',21);
+}
+function exitExamLabel() {
+  return T(examOrigin?.screen==='finish' ? 'replay.result' : 'pauseMenu');
 }
 function ownedLooks() { return [...new Set(['none',...save.skins,save.skin])]; }
 const LOOKS_PER_PAGE=6;
@@ -131,6 +183,7 @@ function titleScreen() {
   const playY = H / 2, playHeight = 60;
   const debut = towerMilestones().find(u => u.tower === tower.tp.N);
   const hints = [T(touchHints?'thumbHint':'hint1'), T(touchHints?'hint2':'powerKeys'), T('hint.' + (debut ? debut.type : tower.tp.theme))];
+  if (tower.tp.N<=4) hints.splice(1,0,T('jumpLesson'));
   const modifier = modifiersText(tower.tp);
   const lineHeight = 28;
   const lastHintY = playY - 66 - (modifier ? lineHeight : 0);
@@ -180,6 +233,15 @@ function deadScreen(active) {
   ctx.font = '900 64px system-ui, sans-serif'; ctx.fillText(T('fell'), W / 2, H * 0.28);
   ctx.font = '600 22px system-ui, sans-serif'; ctx.fillStyle = '#ff7a6b'; ctx.fillText(T('die.' + run.reason), W / 2, H * 0.28 + 44);
   ctx.font = '500 20px system-ui, sans-serif'; ctx.fillStyle = 'rgba(255,255,255,0.85)';
+  if (run.replay) {
+    ctx.fillText(T('replay.dead'),W/2,348,W-44);
+    examTicket(tower.tp.N,388,T('replay.free'),skinName(examSkin(tower.tp.N)));
+    if (active) {
+      button('restart',W/2,528,290,58,T('replay.again'),'',false);
+      button('exitExam',W/2,606,240,50,exitExamLabel(),'',false,'neutral',20);
+    }
+    return;
+  }
   [T('runCoins') + ': ' + run.runCoins + (run.usedDouble ? '  ×2' : ''), T('total') + ': ' + coins()].forEach((l, i) => ctx.fillText(l, W / 2, H * 0.28 + 90 + i * 30));
   if (!active) return;
   let y = H * 0.56;
@@ -192,7 +254,9 @@ function finishScreen(active) {
   clearButtons(); dim(0.78);
   const N = tower.tp.N, rt = run.rating, tp = tower.tp;
   ctx.textAlign = 'center'; ctx.fillStyle = '#fff';
-  ctx.font = '900 40px system-ui, sans-serif'; ctx.fillText(T('towerDone', N), W / 2, H * 0.11);
+  const recovered=tp.exam && rt.letter!=='S' && save.skins.includes(examSkin(N));
+  ctx.font = '900 40px system-ui, sans-serif';
+  ctx.fillText(T(recovered?'replay.first':run.replay?'exam.title':'towerDone',N),W/2,H*.11,W-36);
   const pop = Math.min(1, tGame * 3); ctx.save(); ctx.translate(W / 2, H * 0.24); ctx.scale(0.5 + pop * 0.5, 0.5 + pop * 0.5); // буква появляется с ударом
   ctx.fillStyle = RANK_COLOR[rt.letter]; ctx.font = '900 120px system-ui, sans-serif'; ctx.fillText(rt.letter, 0, 42); ctx.restore();
   if (run.usedContinue) {
@@ -200,9 +264,25 @@ function finishScreen(active) {
     ctx.fillText(T('rankContinue'),W/2,266,W-36);
   }
   ctx.font = '500 19px system-ui, sans-serif';
-  const rows = [[rt.checks.noDeath, T('chk.noDeath')], [rt.checks.time, T('chk.time') + ' ' + fmtTime(run.time) + ' / ' + fmtTime(tp.par)],
-    [rt.checks.food, T('chk.food') + ' ' + run.foodEaten + ' / ' + run.foodTotal + ' · ' + T('foodGoal')]];
+  const foodLine=tp.exam ? T('chk.food')+' '+run.foodEaten+' / '+foodTarget(run)+' · S'
+    : T('chk.food')+' '+run.foodEaten+' / '+run.foodTotal+' · '+T('foodGoal');
+  const rows = [[rt.checks.noDeath, T('chk.noDeath')], [rt.checks.time, T('chk.time') + ' ' + fmtTime(run.time,tp.exam) + ' / ' + fmtTime(tp.par)],
+    [rt.checks.food, foodLine]];
   rows.forEach(([ok, l], i) => { ctx.fillStyle = ok ? '#8ff0a4' : 'rgba(255,255,255,0.5)'; ctx.fillText((ok ? '✓ ' : '✗ ') + l, W / 2, H * 0.34 + i * 28); });
+  if (run.replay) {
+    const won=rt.letter==='S', skin=examSkin(N);
+    ctx.font='600 18px system-ui';ctx.fillStyle='#ffe2ab';
+    const short=Math.max(0,foodTarget(run)-run.foodEaten);
+    ctx.fillText(won ? T('replay.prize') : short ? T('replay.food',short) : T('replay.free'),W/2,402,W-42);
+    examTicket(N,443,won?T('exam.won'):T('exam.missed'),skinName(skin));
+    if (active) {
+      if (!won) button('restart',W/2,584,290,58,T('replay.again'),'',false);
+      else if (save.skin!==skin) button('wearReward',W/2,584,290,58,T('equip'),'',false);
+      else { ctx.fillStyle='#b5e3a9';ctx.font='bold 22px system-ui';ctx.fillText('✓ '+T('equipped'),W/2,591); }
+      button('exitExam',W/2,666,246,52,exitExamLabel(),'',false,'neutral',21);
+    }
+    return;
+  }
   const earnedBeforeDouble = run.usedDouble ? run.runCoins/2 : run.runCoins;
   ctx.fillStyle='#f1e1c9'; ctx.font='16px system-ui';
   ctx.fillText(T('loot')+' +'+(earnedBeforeDouble-run.bonus)+'    '+T('bonus')+(tp.exam?' ×3':'')+' +'+run.bonus,W/2,403,W-32);
@@ -241,13 +321,18 @@ function finishScreen(active) {
   }
   const ticketY=unlocked ? 522 : 465;
   if(tp.exam) {
-    const won=rt.letter==='S', skin=examSkin(N);
-    examTicket(N,ticketY,won ? T('exam.won') : T('exam.missed'),skinName(skin),won?103:0);
+    const won=rt.letter==='S' || recovered, skin=examSkin(N);
+    examTicket(N,ticketY,T(recovered?'replay.prize':won?'exam.won':'exam.missed'),skinName(skin),110);
+    if (!won && active && canRetakeExam(N)) button('exams',369,ticketY+32,105,43,T('replay.open'),'',false,undefined,16);
     if (won && active && save.skin!==skin) button('wearReward',373,ticketY+32,95,39,T('equip'),'',false,undefined,17);
     if (won && save.skin===skin) {
       ctx.fillStyle='#48603e';ctx.textAlign='center';ctx.font='bold 14px system-ui';ctx.fillText('✓ '+T('equipped'),376,ticketY+37,87);
     }
-    if (!won) {ctx.fillStyle='#e9d2ad';ctx.font='16px system-ui';ctx.fillText(T('exam.next',N+5),W/2,ticketY+88);}
+    if (!won) {
+      const missing=foodTarget(run)-run.foodEaten;
+      ctx.fillStyle='#f6deba';ctx.font='600 17px system-ui';
+      ctx.fillText(missing>0 ? T('replay.food',missing) : T('exam.next',N+5),W/2,ticketY+88,W-42);
+    }
   } else if(isExamTower(N+1)) {
     examTicket(N+1,ticketY,T('exam.goal',fmtTime(towerParams(N+1).par)),T('exam.next',N+1)+' · '+T('exam.prize',skinName(examSkin(N+1))));
   }
@@ -273,7 +358,7 @@ function pausedScreen(tapToContinue) {
     ctx.restore();
   }
   if (tapToContinue && state === 'play') {
-    button('pauseMenu', W/2, tower.tp.exam ? 730 : 544, 220, 54, T('pauseMenu'), '', false, 'neutral');
+    button('pauseMenu',W/2,tower.tp.exam?730:544,run.replay?270:220,54,T(run.replay?'replay.exit':'pauseMenu'),'',false,'neutral',run.replay?20:24);
   }
 }
 function adStubScreen() {

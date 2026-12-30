@@ -56,6 +56,8 @@ function graterAtWall(hazards,side,y,r) {
 function tickKitchenTrap(h,dt,env) {
   const cycle=KITCHEN_CYCLE[h.type];
   if (h.phase==='idle') {
+    // Let the player see the full roller/splash warning after the opening banner.
+    if (cycle && env.readingIntro) return;
     const y=h.y-env.camY;
     if (ball.onPlatform===null || y<25 || y>worldView.height-BAND_H || Math.abs(ball.y-h.y)>340) return;
     h.phase=cycle?'warn':'active'; h.time=0;

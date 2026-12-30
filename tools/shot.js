@@ -159,6 +159,37 @@ const finish = async (g, d) => { d.state = 'play'; d.run.foodEaten = Math.round(
   const journalStore={store:{teft_save:JSON.stringify({v:5,tower:11,worldSeed:42,
     log:{1:{r:'B',t:86},4:{r:'A',t:97},5:{r:'S',t:111},9:{r:'B',t:127},10:{r:'S',t:138}}})}};
   await shoot('tower_journal',480,854,(g)=>g.step(),journalStore);
+  const missed={v:6,tower:31,cp:2,worldSeed:128,log:{
+    5:{r:'D',t:97},10:{r:'A',t:108},15:{r:'B',t:102},20:{r:'A',t:116},25:{r:'C',t:170},30:{r:'S',t:115}}};
+  const retryProfile={touch:true,store:{teft_save:JSON.stringify(missed)}};
+  function replayScene(view) {
+    return async (g,d)=>{
+      function tap(id) {
+        const b=d.buttons.find(row=>row.id===id);
+        g.tap(d.view.offX+b.x*d.view.scale,d.view.offY+b.y*d.view.scale);g.step();
+      }
+      g.step();
+      if(view==='journal') return;
+      tap('exams');
+      if(view==='list') return;
+      tap('examsNext');
+      if(view==='last') return;
+      tap('replay_5');await g.flush();
+      d.run.bannerT=0;
+      if(view==='hud') {g.step();return;}
+      if(view==='dead') d.die('fall');
+      else {
+        d.run.time=54.6;
+        d.run.foodEaten=Math.ceil(d.run.foodTotal*.8)-(view==='won'?0:1);
+        d.finishTower();
+      }
+      steps(g,42);
+    };
+  }
+  for(const name of ['journal','list','last','hud','won','short','dead'])
+    await shoot('retake_'+name,390,548,replayScene(name),retryProfile);
+  await shoot('retake_en',480,854,replayScene('list'),{...retryProfile,lang:'en-US'});
+  await shoot('retake_tr',480,854,replayScene('short'),{...retryProfile,lang:'tr-TR'});
   await shoot('exam_wardrobe',480,854,(g,d)=>{
     g.step();const tap=id=>{const b=d.buttons.find(row=>row.id===id);g.tap(b.x,b.y);g.step();};
     tap('wardrobe');tap('skinNext');

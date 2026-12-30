@@ -64,16 +64,30 @@ function placeAt(p) { // появление — не посадка: миска 
 // появление после смерти или спасения god-режима: камера к Тефе — платформа, ушедшая под полосу, иначе убьёт снова (финальное ревью v2.2a)
 function respawnAt(p) { placeAt(p); camY = ball.y - standingLookAhead(); camReset(); }
 // башня N с нуля; fromCp > 0 — старт с чекпоинта сохранения (новая сессия: считается одной смертью)
-function startTower(N, fromCp = 0) {
+function startTower(N, fromCp = 0, replay = false) {
   tower = buildTower(N, N <= save.legacyThrough ? 0 : save.worldSeed);
   refreshJournal();
-  roofP = tower.platforms.find(p => p.roof); run = newRun(); run.foodTotal = tower.items.length; run.bannerT = BANNER_T;
+  roofP = tower.platforms.find(p => p.roof); run = newRun(); run.replay = replay; run.foodTotal = tower.items.length; run.bannerT = BANNER_T;
   if (fromCp && !tower.platforms.some(p => p.cp === fromCp)) fromCp = 0; // битый чекпоинт из сохранения
   resetPower(); resetFlies(); resetFx(); resetPours(5); // первый налив масла не раньше 5 с
   ball.mass = massMax(); ball.r = radiusFor(ball.mass);
   run.cp = fromCp; if (fromCp) run.deaths = 1;
   placeAt(cpPlatform(fromCp));
   camY = ball.y - standingLookAhead(); camReset(); tGame = 0; camShake = 0;
+}
+// startTower заменяет массивы и объекты забега. Мяч и шкала сохраняют
+// идентичность, поэтому для них нужны отдельные копии значений.
+function suspendTower() {
+  const saved = {tower, roofP, run, flies, pours, drops, splats, pourT, particles, texts,
+    camV, camGoal, camY, tGame, camShake, shakeX, shakeY, powerHintShown,
+    ball:{...ball}, power:{...power}, height:worldView.height};
+  return () => {
+    clearMovement();
+    ({tower, roofP, run, flies, pours, drops, splats, pourT, particles, texts,
+      camV, camGoal, camY, tGame, camShake, shakeX, shakeY, powerHintShown} = saved);
+    Object.assign(ball,saved.ball); Object.assign(power,saved.power);
+    if (saved.height!==worldView.height) onWorldResize(saved.height,worldView.height);
+  };
 }
 // прыжок к точке мира (tx, ty); false — нет зарядов или не в игре
 function jumpTo(tx, ty) {
@@ -103,6 +117,7 @@ function launchUp() {
   squash(-260); sfx.jump(ball.mass,'spring'); run.campT = 0;
 }
 function awardFoodCoins(kind) {
+  if (run.replay) return 0;
   const base = coinsFor(kind);
   // Один уровень специй даёт одну двадцатую монеты за каждую базовую монету еды.
   const units = base * save.up.spice;
@@ -133,7 +148,7 @@ function eat(it) {
   it.dead = true; run.foodEaten++;
   const gain = awardFoodCoins(it.kind);
   ball.mouth = 1; pulse(140);
-  burst(it.x, it.y, FOOD_COLOR[it.kind], 12, 260, 0.5, 5); popText(it.x, it.y - 20, '+' + gain, '#ffe08a', isBerserk());
+  burst(it.x, it.y, FOOD_COLOR[it.kind], 12, 260, 0.5, 5); if (gain) popText(it.x, it.y - 20, '+' + gain, '#ffe08a', isBerserk());
   sfx.eat(it.kind); onPower(powerAdd(ball.onPlatform === null ? 2 : 1)); flyStreakAdd(1); // еда, пойманная в полёте, заряжает вдвое
 }
 // урон n кусков с точки (fx, fy); false — урон не прошёл (неуязвимость, берсерк, god)
@@ -166,26 +181,34 @@ function die(reason) {
   clearMovement();
   ball.alive = false; state = 'dead'; run.reason = reason; run.deaths++; tGame = 0; endBerserk();
   sfx.die(); camShake = 16; burst(ball.x, ball.y, '#b9542f', 40, 380, 0.9, 6);
-  bank(); persist(); YG.gameplayStop();
+  if (!run.replay) { bank(); persist(); }
+  YG.gameplayStop();
 }
 // «Продолжить» за rewarded: на последней платформе с полной массой (еда больше не лечит); рейтинг башни станет D
 function continueRun() {
+  if (run.replay) return;
   ball.mass = massMax(); ball.r = radiusFor(ball.mass); // масса и радиус до посадки: placeAt сажает Тефу по ball.r
   respawnAt(platformById(tower.platforms, run.lastLandId) || cpPlatform(run.cp));
   endBerserk(); resetFlies(); resetPours(3); run.invuln = INVULN_CONT; run.usedContinue++; camShake = 0; tGame = 0; state = 'play'; // шкала и потраченный берсерк смерть переживают, серия для мух — нет
 }
 // «С чекпоинта» бесплатно: смерти уже посчитаны в die(); масло и мухи сброшены
 function restartFromCp() {
+  if (run.replay) return;
   ball.mass = massMax(); ball.r = radiusFor(ball.mass); respawnAt(cpPlatform(run.cp));
   endBerserk(); resetFlies(); resetFx(); resetPours(4);
   tGame = 0; state = 'play';
 }
-function restartTower() { startTower(tower.tp.N, 0); save.cp = 0; state = 'play'; } // чекпоинт сбрасывается вместе с башней; запишет ближайшая смерть или финиш
+function restartTower() {
+  startTower(tower.tp.N, 0, run.replay);
+  if (!run.replay) save.cp = 0;
+  state = 'play';
+}
 function nextTower() { startTower(save.tower, 0); state = 'play'; }
-function doubleCoins() { if (!run.finished || run.usedDouble) return; save.earned += run.runCoins; run.runCoins *= 2; run.bankedCoins = run.runCoins; run.usedDouble = true; persist(); }
+function doubleCoins() { if (run.replay || !run.finished || run.usedDouble) return; save.earned += run.runCoins; run.runCoins *= 2; run.bankedCoins = run.runCoins; run.usedDouble = true; persist(); }
 // три проверки → буква; «Продолжить» → D
+const foodTarget = r => Math.ceil(r.foodTotal * FOOD_SHARE);
 function ratingFor(r, tp) {
-  const checks = { noDeath: r.deaths === 0, time: r.time <= tp.par, food: r.foodTotal === 0 || r.foodEaten >= FOOD_SHARE * r.foodTotal };
+  const checks = { noDeath: r.deaths === 0, time: r.time <= tp.par, food: r.foodTotal === 0 || r.foodEaten >= foodTarget(r) };
   const n = (checks.noDeath ? 1 : 0) + (checks.time ? 1 : 0) + (checks.food ? 1 : 0);
   return { letter: r.usedContinue ? 'D' : ['C', 'B', 'A', 'S'][n], checks };
 }
@@ -194,19 +217,31 @@ function finishTower() {
   if (run.finished) return;
   clearMovement();
   const N = tower.tp.N, rt = ratingFor(run, tower.tp);
-  run.rating = rt; run.bonus = bonusCoins(N, rt.letter, tower.tp.bonusPct); run.runCoins += run.bonus; run.finished = true; bank();
+  run.rating = rt; run.finished = true;
+  if (!run.replay) {
+    run.bonus = bonusCoins(N, rt.letter, tower.tp.bonusPct);
+    run.runCoins += run.bonus;
+    bank();
+    save.tower = Math.max(save.tower, N + 1);
+    save.cp = 0;
+  }
   const prev = save.log[N], t = Math.round(run.time * 10) / 10;
   if (!prev || RANK.indexOf(rt.letter) > RANK.indexOf(prev.r) || (rt.letter === prev.r && t < prev.t)) save.log[N] = { r: rt.letter, t };
   if (isExamTower(N) && rt.letter==='S') {
     const skin = examSkin(N);
     if (!save.skins.includes(skin)) save.skins.push(skin);
   }
-  save.tower = Math.max(save.tower, N + 1); save.cp = 0; persist();
+  refreshJournal(); persist();
   ball.x = clamp(ball.x, roofP.x - roofP.w / 2 + ball.r, roofP.x + roofP.w / 2 - ball.r); ball.y = roofP.y - ball.r; ball.vx = 0; ball.vy = 0; ball.onPlatform = roofP.id; // под экраном финиша Тефа стоит на крыше
   state = 'finish'; tGame = 0;
   if (isExamTower(N) && rt.letter==='S') sfx.examSkin(); else sfx.finish(); camShake = 8; YG.gameplayStop();
 }
-function reachCheckpoint(p) { run.cp = p.cp; save.cp = p.cp; heal(massMax()); delayPours(4); persist(); popText(p.x, p.y - 40, T('checkpoint', p.cp), '#8ff0a4', true); sfx.checkpoint(); }
+function reachCheckpoint(p) {
+  run.cp = p.cp;
+  if (!run.replay) { save.cp = p.cp; persist(); }
+  heal(massMax()); delayPours(4);
+  popText(p.x, p.y - 40, T('checkpoint', p.cp), '#8ff0a4', true); sfx.checkpoint();
+}
 function onLand(p, vy) {
   jumpOwner = null;
   ball.charges = chargesMax();
@@ -223,6 +258,8 @@ function updateRun(dt) {
     if (!run.parsleyTime) ball.charges = Math.min(ball.charges, chargesMax());
   }
   const prevBottom = ball.y + ball.r, wasOn = ball.onPlatform;
+  if (wasOn !== tower.platforms[0].id) run.leftStart = true;
+  const readingIntro = run.bannerT > 0 && !run.leftStart;
   movePlayer(dt);
   if (ball.onPlatform === null && !ball.tape) { ball.vy += GRAV * dt; ball.x += ball.vx * dt; ball.y += ball.vy * dt; }
   if (ball.x < ball.r || ball.x > W-ball.r) {
@@ -234,7 +271,7 @@ function updateRun(dt) {
     }
     ball.vx=rough ? 0 : side*Math.abs(ball.vx)*.6;
   }
-  for (const e of updatePlatforms(dt, tower.platforms, tp)) {
+  for (const e of updatePlatforms(dt, tower.platforms, tp, readingIntro)) {
     if (e.type === 'crumble') { burst(e.p.x, e.p.y, '#f6c343', 16, 200, 0.6, 4); if (Math.abs(e.p.y-ball.y)<worldView.height/2) sfx.crumble(); continue; }
     if (e.type === 'launch') { launchUp(); continue; } // тостер или лопатка подбрасывают — и в берсерке тоже
     if (isBerserk()) continue; // спека §4.4: в берсерке Тефа не горит — ни урона, ни подброса; таймер сковородки уже сброшен в platforms.js
@@ -261,15 +298,15 @@ function updateRun(dt) {
   for (const p of tower.pickups) {
     if (!p.dead && Math.hypot(p.x-ball.x,p.y-ball.y) < ball.r*.92+15) collectPickup(p);
   }
-  const hev = updateHazards(dt, tower.hazards, { tp, berserk: isBerserk(), invuln: run.invuln, camY }).concat(updatePours(dt, { tp, berserk: isBerserk(), camY, platforms: tower.platforms, grounded: allowAmbient }));
+  const hev = updateHazards(dt, tower.hazards, { tp, readingIntro, berserk: isBerserk(), invuln: run.invuln, camY }).concat(updatePours(dt, { tp, berserk: isBerserk(), camY, platforms: tower.platforms, grounded: allowAmbient }));
   for (const e of hev) {
     if (e.type === 'hit') {
       const tookDamage = damage(1, e.reason, e.x, e.y);
       if (tookDamage && e.reason === 'rat') { trapSound.rat(); fleeAfterBite(e.h); }
     }
     else if (e.type === 'flyGaveUp') { onPower(powerAdd(3)); flyStreakAdd(3); popText(e.h.x, e.h.y, T('flyGone'), 'rgba(255,255,255,0.7)'); }
-    else if (e.type === 'eaten') { const gain = awardFoodCoins('meat'); heal(1); burst(e.x, e.y, e.what === 'fly' ? '#2b2b2b' : '#ff9a2a', 10, 200, 0.4, 3); popText(e.x, e.y, '+' + gain, '#ffe08a', true); sfx.eat(e.what); }
-    else if (e.type === 'smash') { if (ball.tape === e.h) ball.tape = null; run.runCoins += 2; burst(e.x, e.y, '#ddd', 14, 300, 0.5, 4); sfx.smash(); }
+    else if (e.type === 'eaten') { const gain = awardFoodCoins('meat'); heal(1); burst(e.x, e.y, e.what === 'fly' ? '#2b2b2b' : '#ff9a2a', 10, 200, 0.4, 3); if (gain) popText(e.x, e.y, '+' + gain, '#ffe08a', true); sfx.eat(e.what); }
+    else if (e.type === 'smash') { if (ball.tape === e.h) ball.tape = null; if (!run.replay) run.runCoins += 2; burst(e.x, e.y, '#ddd', 14, 300, 0.5, 4); sfx.smash(); }
     if (!ball.alive) return;
   }
   for (const it of tower.items) {

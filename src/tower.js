@@ -55,6 +55,7 @@ function generateTower(N, worldSeed, earlyLesson) {
   const platforms = [], hazards = [], items = [], path = [];
   let id = 0, hid = 1, lastBlades = -99;
   const knifeSlots = []; // пропасти без ножа: из первой берётся гарантированный нож башни
+  const gapKnives = new Map(); // только обычные пролёты, без досок и финала экзамена
   const food = (x, y) => items.push(mkFood(R, clamp(x, 30, W - 30), y));
   const pickType = row => { const m = tp.mix, q = R(); const t = q < m.plate ? 'plate' : q < m.plate + m.pan ? 'pan' : q < m.plate + m.pan + m.tray ? 'tray' : 'cheese'; return t === 'pan' && row < 3 ? 'plate' : t; };
   const add = (row, type, x, w, extra) => {
@@ -86,11 +87,15 @@ function generateTower(N, worldSeed, earlyLesson) {
     }
     return p;
   };
-  const knife = (x, baseY) => { const low = baseY - KNIFE_LOW; hazards.push({ id: hid++, type: 'knife', x, y: low + 80, t: R() * KNIFE_CYCLE, phase: 'rest', by: low - KNIFE_TRAVEL }); };
+  const knife = (cur, q, exam = false) => {
+    const low = cur.y - KNIFE_LOW;
+    const h = { id: hid++, type: 'knife', x: (cur.x+q.x)/2, y: low + 80, t: R() * KNIFE_CYCLE, phase: 'rest', by: low - KNIFE_TRAVEL };
+    hazards.push(h);
+    if (!exam) gapKnives.set(h, { from:cur, to:q });
+  };
   const gap = (cur, e, exam = false) => { // e пустых рядов, за ними площадка отдыха; нож поперёк полёта в пустоте, дуга еды в пустоте
     const q = walk(rest(cur.row + e + 1, cur.x + rr(-150, 150)));
-    const kx = (cur.x + q.x) / 2; // на линии полёта: посередине между тарелкой старта и площадкой
-    if (N >= 2) { if (exam || R() < tp.pKnife) knife(kx, cur.y); else knifeSlots.push([kx, cur.y]); }
+    if (N >= 2) { if (exam || R() < tp.pKnife) knife(cur, q, exam); else knifeSlots.push([cur, q]); }
     if (R() < 0.5) arc(cur, q, ri(3, 5));
     return q;
   };
@@ -163,6 +168,18 @@ function generateTower(N, worldSeed, earlyLesson) {
     walk(add(tp.rows,'plate',W/2,360,{roof:true}));
   }
   if (N >= 2 && !hazards.some(h => h.type === 'knife') && knifeSlots.length) knife(...knifeSlots[0]); // первый нож башни гарантирован
+  // На стыке с чекпоинтом или крышей тоже соблюдаем лимит пустых рядов.
+  // Новые тарелки добавляем после разметки, сохраняя номера опор, доски и поток случайных чисел.
+  const boardId = id;
+  if (N < 5 && N > save.oldBiomesThrough) {
+    if (N === 1) id++; // этот номер уже принадлежит учебной доске
+    for (let i = path.length - 1; i > 0; i--) {
+      const a = platforms[path[i-1]], b = platforms[path[i]];
+      if (b.row - a.row <= tp.gapMax + 1) continue;
+      const step = add(a.row + 2, 'plate', (a.x+b.x)/2, 180, { rest:true, room:'landing' });
+      path.splice(i, 0, step.id);
+    }
+  }
   placeBlades(platforms, hazards, path);
   if (N >= 2) placeUniques(N, tp, platforms, hazards, path, worldSeed);
   if (hasTrapDebut(N) || N === 21 || earlyLesson || lateLesson) {
@@ -179,11 +196,11 @@ function generateTower(N, worldSeed, earlyLesson) {
     // Учебная доска в стороне от основного пути. Прежние платформы, их id и чекпоинты остаются на местах.
     const wall = EDGE + BOARD_W / 2;
     for (let row = hasTrapDebut(N) ? 3 : 2; row < tp.rows; row++) {
-      const board = [wall, W - wall].map(x => ({ id, row, x, y: -row * ROW_H, w: BOARD_W, type: 'board', cp: 0 }))
+      const board = [wall, W - wall].map(x => ({ id:boardId, row, x, y: -row * ROW_H, w: BOARD_W, type: 'board', cp: 0 }))
         .find(p => boardOk(p, hazards, platforms));
       if (!board) continue;
       makeBoard(board, hazards, 0).waitingForPlayer = true;
-      platforms.push(board);
+      platforms.splice(boardId, 0, board);
       food(board.x, board.y - 60);
       break;
     }
@@ -191,6 +208,19 @@ function generateTower(N, worldSeed, earlyLesson) {
   const built = { tp, platforms, hazards, items, path };
   populateBiome(built, worldSeed);
   built.pickups = placePickups(built, worldSeed);
+  if (N >= 13 && N > save.oldBiomesThrough) {
+    // У площадки отдыха должен быть хотя бы один свободный выход. Сохраняем
+    // первый нож в цепочке, а на доске и в месте патруля крысы оставляем их собственную угрозу.
+    const rats = new Set(hazards.filter(h => h.type === 'rat').map(h => h.host));
+    let lastLanding;
+    built.hazards = hazards.filter(h => {
+      const gap = gapKnives.get(h);
+      if (!gap) return true;
+      if (gap.from === lastLanding || gap.from.type === 'board' || rats.has(gap.from.id)) return false;
+      lastLanding = gap.to;
+      return true;
+    });
+  }
   return built;
 }
 // уникальности темы (спека v2.2a §6–§7): пятая часть обычных платформ башни, за счёт тарелок; старт, чекпоинты, крыша и
@@ -249,6 +279,8 @@ function makeBoard(p, hazards, time) {
   return knife;
 }
 const gumOk = (p, path, byId) => { const i = path.indexOf(p.id); if (i < 0 || i + 1 >= path.length) return true; const n = byId.get(path[i + 1]);
+  // Дополнительная ступень не превращает прежнюю тарелку перед стыком в липкую миску.
+  if (n.room === 'landing') return false;
   return [1, 4, 8].every(m => { const r = radiusFor(m); return !jumpPlan(p.x, p.y - r, r, n.x, n.y).double; }); };
 // тостер или лопатка на пути: от вершины подброса Тефа летит к одной из следующих платформ пути (так делает и бот) — этот полёт тоже мимо лопастей
 const afterLaunchBlocked = (p, hazards, path, byId) => {

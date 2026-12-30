@@ -7,7 +7,7 @@ const assert = require('node:assert/strict');
 const makeEnv = require('./_env');
 const {seeds,climbByTouch} = require('./playtest_first_five');
 const {climbLive} = require('./bot');
-const out = path.resolve(__dirname,'../shots/balance');
+const out = process.env.TEFT_AUDIT_DIR ?? path.resolve(__dirname,"../shots/balance");
 const noop=()=>{};
 const ctx=new Proxy({}, {get:(_,k)=>/Gradient$/.test(k)?()=>({addColorStop:noop}):noop, set:()=>true});
 const profiles = ['touch','upgraded','pause','aim','keyboard','timing','fewer','combined','soft','softUp'];

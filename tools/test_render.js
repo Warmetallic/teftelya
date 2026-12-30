@@ -149,6 +149,8 @@ const ctx = new Proxy({}, { get: (t, k) => k === 'fillText' ? s => texts.push(St
     assert.ok(texts.includes(d.T('exam.prize',d.T('skin.chef'))));
     assert.ok(texts.includes('×') && texts.includes('1:04 / '+d.fmtTime(d.tower.tp.par)));
     assert.ok(texts.includes('2 / '+Math.ceil(d.run.foodTotal*.8)));
+    assert.equal(d.fmtTime(d.tower.tp.par),lang==='en'?'2:55.2':'2:55,2');
+    assert.notEqual(d.fmtTime(d.tower.tp.par+.01),d.fmtTime(d.tower.tp.par));
   }
   d.setLang('ru'); d.startTower(1); d.state='play'; d.finishTower();
   // названия тем на трёх языках

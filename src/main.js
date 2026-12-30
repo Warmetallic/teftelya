@@ -75,6 +75,34 @@ async function showAd(fn, applyResult) {
     if (!paused && !awaitTap) unmuteAudio();
   }
 }
+// The menu can hide a live run or a finish that still offers a double reward.
+// Retakes temporarily take over the world without changing either one.
+let examOrigin = null;
+function openExams() {
+  if (run.replay || !missedExams.length || !['title','finish'].includes(state)) return;
+  examOrigin = { screen:state, inMenu:runInMenu, offset:journalOffset };
+  examPage = 0;
+  state = 'exams';
+}
+function playExam(n) {
+  if (state !== 'exams' || !canRetakeExam(n) || !examOrigin) return;
+  examOrigin.restore = suspendTower();
+  runInMenu = false;
+  startTower(n,0,true);
+  enterRun('start');
+  YG.gameplayStart();
+}
+function exitExam() {
+  if (!examOrigin) return;
+  if (examOrigin.restore) {
+    examOrigin.restore();
+    artPrepare(tower.tp.theme,0).then(artWarmLoop);
+  }
+  state = examOrigin.screen;
+  runInMenu = examOrigin.inMenu;
+  journalOffset = examOrigin.offset;
+  examOrigin = null;
+}
 function enterRun(kind) {
   if (kind === 'cp') restartFromCp(); else if (kind === 'restart') restartTower(); else if (kind === 'next') nextTower(); else state = 'play';
   artPrepare(tower.tp.theme, 0).then(artWarmLoop); // тема башни печётся до первого кадра (обычно уже испечена прогревом), дальше греем следующую
@@ -91,14 +119,14 @@ async function goPlay(kind) {
   if (!paused && !awaitTap) YG.gameplayStart();
 }
 async function tryContinue() {
-  if (run.usedContinue) return;
+  if (run.replay || run.usedContinue) return;
   await showAd(() => YG.showRewarded(), result => {
     if (result.rewarded) { lastAdAt = sessionT; continueRun(); }
   });
   if (state === 'play' && !paused && !awaitTap) YG.gameplayStart();
 }
 async function tryDouble() {
-  if (run.usedDouble || run.runCoins < DOUBLE_MIN_COINS) return;
+  if (run.replay || run.usedDouble || run.runCoins < DOUBLE_MIN_COINS) return;
   await showAd(() => YG.showRewarded(), result => {
     if (result.rewarded) { lastAdAt = sessionT; doubleCoins(); }
   });
@@ -120,8 +148,8 @@ function onTap(x, y) {
     unmuteAudio();
     clearButtons();
     if (openMenu) {
-      runInMenu = true;
-      state = 'title';
+      if (run.replay) exitExam();
+      else { runInMenu = true; state = 'title'; }
     } else YG.gameplayStart();
     return;
   }
@@ -142,6 +170,11 @@ function onTap(x, y) {
     YG.gameplayStart();
   }
   else if (b.id === 'play') goPlay('start');
+  else if (b.id === 'exams') openExams();
+  else if (b.id === 'examsPrev') examPage--;
+  else if (b.id === 'examsNext') examPage++;
+  else if (b.id === 'examsBack' || b.id === 'exitExam') exitExam();
+  else if (b.id.startsWith('replay_')) playExam(Number(b.id.slice(7)));
   else if (b.id === 'continue') tryContinue();
   else if (b.id === 'cp') goPlay('cp');
   else if (b.id === 'restart') goPlay('restart');
@@ -231,7 +264,8 @@ window.addEventListener('keydown', e => {
   touchHints = false;
   if (awaitTap) { onTap(W / 2, H / 2); return; }
   if (pauseKey) {
-    if (state==='play') onTap(PAUSE_BTN.x,PAUSE_BTN.y);
+    if (state==='exams') { exitExam(); clearButtons(); }
+    else if (state==='play') onTap(PAUSE_BTN.x,PAUSE_BTN.y);
     return;
   }
   if (state === 'play') {
@@ -241,7 +275,12 @@ window.addEventListener('keydown', e => {
     else if (jump) startControlledJump(e.code);
     return;
   }
-  if (jump) { const id = state === 'title' ? 'play' : state === 'dead' ? (run.cp > 0 ? 'cp' : 'restart') : 'next'; const b = buttons.find(b => b.id === id); if (b) onTap(b.x, b.y); }
+  if (jump) {
+    const id = state === 'title' ? 'play' : run.replay ? (run.rating?.letter==='S' ? 'exitExam' : 'restart')
+      : state === 'dead' ? (run.cp > 0 ? 'cp' : 'restart') : 'next';
+    const b = buttons.find(b => b.id === id);
+    if (b) onTap(b.x, b.y);
+  }
 });
 window.addEventListener('keyup', e=>{
   heldMoveKeys.delete(e.code);
@@ -257,6 +296,7 @@ function draw() {
   if (state === 'play') drawHUD();
   beginField();
   if (state === 'title') titleScreen();
+  if (state === 'exams') examsScreen();
   if (state === 'wardrobe') wardrobeScreen();
   if (state === 'shop') shopScreen();
   if (state === 'dead') deadScreen(tGame > 0.6);
